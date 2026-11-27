@@ -5,7 +5,7 @@
   --pine:#0e3b2f; --pine-dark:#082019; --lock:#14503f;
   --card:#fbf6ea; --ink:#2a1a14; --muted:#6b5d52; --line:#d9ccb2;
   --red:#b3122b; --gold:#e6b422; --snow:#ffffff;
-  --font-title:"Palatino Linotype", Palatino,"Book Antiqua",Georgia,serif;
+  --font-title:"Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
   --font-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:dark;
 }
