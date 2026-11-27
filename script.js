@@ -2,9 +2,9 @@
 var YEAR = 2026;
 // true: todas las puertas abiertas y botón "Simular acierto". Pon false al publicar de verdad.
 var TEST = true;
-// [nombre del juego, dificultad, tickets que da]. null = por definir.
+// [nombre, dificultad, tickets que da, configuración del juego]. null = por definir.
 var PLAN = [
- ["Conversión de palabras","Fácil",1],
+ ["De la A a la Z","Fácil",1,{id:"escalera", from:"copa", to:"papa", tries:3, solution:["capa"]}],
  ["Sopa de letras","Fácil",1],
  ["Wordle","Fácil",1],
  ["Adivina la canción","Fácil",1],
@@ -13,7 +13,7 @@ var PLAN = [
  ["Memoria de parejas","Fácil",1],
  ["Crucigrama","Medio",1],
  ["Autodefinido","Medio",1],
- ["Conversión de palabras","Medio",1],
+ ["De la A a la Z","Medio",1],
  ["Wordle","Medio",1],
  ["Adivina el personaje","Medio",1],
  ["Memoria de números","Medio",1],
@@ -31,7 +31,7 @@ var PRIZES = [
 /* ================================================================================ */
 
 var KEY = "adviento" + YEAR;
-var S = {done:{}, spent:0, redeemed:[]};
+var S = {done:{}, progress:{}, spent:0, redeemed:[]};
 try { var raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch(e) {}
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 function $(id){ return document.getElementById(id); }
@@ -91,18 +91,31 @@ function renderPrizes(){
 }
 
 function openDay(d){
-  var p = PLAN[d-1];
+  var p = PLAN[d-1], cfg = p[3], body = $("dBody");
   $("dNum").textContent = d;
   $("dTitle").textContent = p[0] ? p[0] + " · " + p[1] : "Juego por definir";
-  var body = $("dBody");
-  body.innerHTML = '<div class="ph">El minijuego de este día todavía no está preparado.</div><p>Premio por acertar: ' + p[2] + (p[2] === 1 ? " ticket" : " tickets") + '.</p>';
-  if (TEST) {
-    var b = document.createElement("button"); b.type = "button"; b.className = "primary";
-    b.textContent = S.done[d] ? "Quitar acierto (prueba)" : "Simular acierto (prueba)";
-    b.onclick = function(){ S.done[d] = !S.done[d]; save(); $("dlg").close(); render(); };
-    body.appendChild(b);
+  body.innerHTML = "";
+  if (cfg && window.JUEGOS && JUEGOS[cfg.id]) {
+    var host = document.createElement("div"); body.appendChild(host);
+    JUEGOS[cfg.id](host, cfg, S.progress[d] || null, {
+      tickets: p[2],
+      save: function(st){ S.progress[d] = st; S.done[d] = (st.result === "win"); save(); render(); }
+    });
+    if (TEST) {
+      var r = document.createElement("button"); r.type = "button"; r.textContent = "Reiniciar juego (prueba)";
+      r.onclick = function(){ delete S.progress[d]; delete S.done[d]; save(); render(); openDay(d); };
+      var row = document.createElement("div"); row.className = "row"; row.appendChild(r); body.appendChild(row);
+    }
+  } else {
+    body.innerHTML = '<div class="ph">El minijuego de este día todavía no está preparado.</div><p>Premio por acertar: ' + p[2] + (p[2] === 1 ? " ticket" : " tickets") + '.</p>';
+    if (TEST) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "primary";
+      b.textContent = S.done[d] ? "Quitar acierto (prueba)" : "Simular acierto (prueba)";
+      b.onclick = function(){ S.done[d] = !S.done[d]; save(); $("dlg").close(); render(); };
+      body.appendChild(b);
+    }
   }
-  $("dlg").showModal();
+  if (!$("dlg").open) $("dlg").showModal();
 }
 
 function snow(){
@@ -124,7 +137,7 @@ $("pClose").onclick = function(){ $("pdlg").close(); };
 $("corner").onclick = function(){ renderPrizes(); $("pdlg").showModal(); };
 $("reset").onclick = function(){
   if (!confirm("¿Borrar todos los tickets, aciertos y canjes?")) return;
-  S = {done:{}, spent:0, redeemed:[]}; save(); render();
+  S = {done:{}, progress:{}, spent:0, redeemed:[]}; save(); render();
 };
 render();
 snow();

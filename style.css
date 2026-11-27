@@ -107,3 +107,19 @@ footer button{color:#d7e8df}
   .flake{display:none}
   .door:hover:not(:disabled){transform:none}
 }
+
+/* Juego: De la A a la Z */
+.esc{display:flex; flex-direction:column; align-items:center; gap:10px}
+.esc-ayuda{margin:0 0 4px; text-align:center; font-size:.92rem; color:var(--muted)}
+.esc-et{font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+.esc-pal,.esc-row{display:flex; gap:8px}
+.tile{width:48px; height:54px; display:grid; place-items:center; font:700 1.6rem var(--font-title); color:#fff; background:var(--pine); border:2px solid var(--gold); border-radius:8px}
+.tile.meta{background:var(--red)}
+.esc-row input{width:48px; height:54px; padding:0; text-align:center; text-transform:uppercase; font:700 1.6rem var(--font-title); color:var(--ink); background:transparent; border:0; border-bottom:4px solid var(--line); border-radius:0}
+.esc-row.activa input{border-bottom-color:var(--red)}
+.esc-row.hecha input{border-bottom-color:transparent; background:color-mix(in srgb,var(--pine) 12%,var(--card)); border-radius:6px; opacity:1; -webkit-text-fill-color:var(--ink)}
+.esc-row.hecha input.cambio{color:var(--red); -webkit-text-fill-color:var(--red)}
+.esc-row input:focus{outline:2px solid var(--gold); outline-offset:2px}
+.esc-msg{min-height:1.5em; margin:2px 0; text-align:center; font-size:.92rem; color:var(--muted)}
+.esc-msg.err{color:var(--red)}
+.esc-msg.ok{color:var(--pine); font-weight:700}
