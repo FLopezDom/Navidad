@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calendario de adviento</title>
-<script src="script.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,29 +14,31 @@
 
   <div class="top">
     <div class="status" id="status" aria-live="polite"></div>
-    <div class="bank"><div class="n" id="bal">0</div><small>tickets disponibles</small></div>
   </div>
 
   <h2>Las 24 puertas</h2>
   <div class="grid" id="grid"></div>
 
-  <section class="panel">
-    <h2>Premios</h2>
-    <div id="prizes"></div>
-    <ul class="hist" id="hist"></ul>
-  </section>
-
   <footer>
-    <button id="test" type="button"></button>
     <button id="reset" type="button">Borrar progreso</button>
   </footer>
 </main>
+
+<button class="corner" id="corner" type="button" aria-label="Ver tickets y canjear premios"></button>
 
 <dialog id="dlg">
   <p class="big" id="dNum"></p>
   <h2 id="dTitle"></h2>
   <div id="dBody"></div>
   <div class="row"><button id="dClose" type="button">Cerrar</button></div>
+</dialog>
+
+<dialog id="pdlg">
+  <h2>Canjear premios</h2>
+  <p class="bal-line" id="pBal"></p>
+  <div id="prizes"></div>
+  <ul class="hist" id="hist"></ul>
+  <div class="row"><button id="pClose" type="button">Cerrar</button></div>
 </dialog>
 
 <script src="script.js"></script>
