@@ -1,11 +1,3 @@
-/* Minijuegos del calendario.
-   Cada juego es una función: JUEGOS.<id>(raiz, config, estado, api)
-   - raiz:   elemento donde se dibuja el juego
-   - config: datos del juego (definidos en PLAN, en script.js)
-   - estado: progreso guardado (o null)
-   - api.save(estado): guarda el progreso
-   - api.tickets: tickets que da el juego
-   Para marcar el día como resuelto: api.save({result:"win", ...}) */
 var JUEGOS = {};
 
 (function(){
