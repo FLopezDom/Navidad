@@ -4,7 +4,7 @@ var YEAR = 2026;
 var TEST = true;
 // [nombre, dificultad, tickets que da, configuración del juego]. null = por definir.
 var PLAN = [
- ["De la A a la Z","Fácil",1,{id:"escalera", from:"copa", to:"papa", tries:3, solution:["capa"]}],
+ ["De la A a la Z","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:4, solution:["pico"]}],
  ["Sopa de letras","Fácil",1],
  ["Wordle","Fácil",1],
  ["Adivina la canción","Fácil",1],
