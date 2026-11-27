@@ -9,11 +9,8 @@
 var JUEGOS = {};
 
 (function(){
-  /* Palabras de 4 letras que se aceptan al instante (sin consultar internet) */
-  var SEMILLA = ("capa copa copo cupo cepa pepa papa pipa pupa popa pata pato gato gata mata mato mapa mama " +
-    "casa cosa mesa masa pasa rosa sopa ropa topo tapa tipo pino pico poco loco lana luna cuna cena pena vena " +
-    "vela tela lava nada rama cama fama lama cara caro cero ceja coma come como cola cubo cuco palo pelo mano " +
-    "malo male mole mula pala pila pilo polo pozo bola bolo boda moda modo lobo lomo").split(" ");
+  /* Sin lista local: todas las palabras se validan contra el diccionario en línea. */
+  var SEMILLA = [];
 
   var memo = {};
   try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
@@ -136,38 +133,5 @@ var JUEGOS = {};
       }
     }
     pintar();
-  };
-
-  /* ===== Trivia: ejemplo mínimo para probar el circuito de un juego nuevo =====
-     Config esperada en PLAN: { id:"trivia", q:"pregunta", options:["A","B","C"], answer:0 } */
-  JUEGOS.trivia = function(root, cfg, estado, api){
-    root.innerHTML = "";
-    var ganado = !!(estado && estado.result === "win");
-
-    root.appendChild(el("p", "esc-ayuda", cfg.q || "Pregunta"));
-
-    if (ganado) {
-      root.appendChild(el("p", "esc-msg ok", "¡Acertado! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets.")));
-      return;
-    }
-
-    var msg = el("p", "esc-msg", "");
-    var opts = el("div", "row");
-    (cfg.options || []).forEach(function(op, i){
-      var b = el("button", "", op); b.type = "button";
-      b.onclick = function(){
-        if (i === cfg.answer) {
-          api.save({result:"win", choice:i});
-          root.innerHTML = "";
-          root.appendChild(el("p", "esc-msg ok", "¡Acertado! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets.")));
-        } else {
-          msg.textContent = "No era esa. Inténtalo otra vez.";
-          msg.className = "esc-msg err";
-        }
-      };
-      opts.appendChild(b);
-    });
-    root.appendChild(opts);
-    root.appendChild(msg);
   };
 })();
