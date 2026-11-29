@@ -301,4 +301,126 @@ var JUEGOS = {};
     }
     pintar();
   };
+
+  /* ===== Wordle =====
+   cfg: {
+     word: "NAVIDAD",          // palabra objetivo (se pasa a mayúsculas)
+     tries: 6,                 // intentos máximos
+     showHint: true            // muestra una pista de longitud al empezar
+   } */
+JUEGOS.wordle = function(root, cfg, estado, api){
+  var target = (cfg.word || "").toUpperCase();
+  var n = target.length;
+  var max = cfg.tries || 6;
+  var won = !!(estado && estado.result === "win");
+  var rows = (estado && estado.rows) ? estado.rows.slice() : [];
+  var result = (estado && estado.result) || "";
+  var msg = "", msgCls = "", msgEl = null, busy = false;
+
+  function decir(t, c){
+    msg = t; msgCls = c || "";
+    if (msgEl){ msgEl.textContent = t; msgEl.className = "esc-msg " + msgCls; }
+  }
+
+  /* Colores de una fila respecto a la palabra objetivo.
+     Devuelve un array de "ok" | "cerca" | "mal". */
+  function evaluar(intento){
+    var res = [];
+    var resto = target.split("");
+    for (var i = 0; i < n; i++) res[i] = "mal";
+    // Verdes primero
+    for (var i = 0; i < n; i++){
+      if (intento[i] === target[i]){ res[i] = "ok"; resto[i] = null; }
+    }
+    // Amarillos: la letra está pero en otra posición, respetando repeticiones
+    for (var i = 0; i < n; i++){
+      if (res[i] === "ok") continue;
+      var idx = resto.indexOf(intento[i]);
+      if (idx >= 0){ res[i] = "cerca"; resto[idx] = null; }
+    }
+    return res;
+  }
+
+  function filaHTML(word, colores, activa){
+    var f = el("div", "wordle-fila" + (activa ? " activa" : ""));
+    for (var i = 0; i < n; i++){
+      var c = word ? word[i] : "";
+      var cls = "wordle-celda";
+      if (colores && colores[i]) cls += " " + colores[i];
+      f.appendChild(el("div", cls, c));
+    }
+    return f;
+  }
+
+  function pintar(){
+    root.innerHTML = ""; busy = false;
+    var wrap = el("div", "wordle"); root.appendChild(wrap);
+
+    wrap.appendChild(el("p", "esc-ayuda",
+      "Adivina la palabra de " + n + " letras. Tienes " + max + " intentos. Verde = letra y posición correctas; amarillo = la letra está en otra posición; gris = no está."));
+
+    if (cfg.showHint !== false){
+      wrap.appendChild(el("p", "wordle-pista", "Pista: empieza por “" + target[0] + "” y termina en “" + target[n-1] + "”."));
+    }
+
+    var tablero = el("div", "wordle-tablero"); wrap.appendChild(tablero);
+    for (var r = 0; r < max; r++){
+      var w = rows[r] || "";
+      var col = rows[r] ? evaluar(rows[r]) : null;
+      tablero.appendChild(filaHTML(w, col, !result && r === rows.length));
+    }
+
+    msgEl = el("p", "esc-msg " + msgCls, msg); wrap.appendChild(msgEl);
+
+    if (result === "win"){
+      decir("🎉 ¡Acertaste! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
+    } else if (result === "fail"){
+      decir("Se acabaron los intentos. La palabra era “" + target + "”.", "err");
+    } else {
+      var form = el("div", "wordle-form"); wrap.appendChild(form);
+      var inp = document.createElement("input");
+      inp.type = "text";
+      inp.maxLength = n;
+      inp.autocomplete = "off";
+      inp.spellcheck = false;
+      inp.setAttribute("autocapitalize", "characters");
+      inp.setAttribute("aria-label", "Escribe tu intento");
+      inp.className = "wordle-input";
+      form.appendChild(inp);
+
+      var b = el("button", "primary", "Probar"); b.type = "button";
+      form.appendChild(b);
+
+      function enviar(){
+        if (busy) return;
+        var w = inp.value.toUpperCase().replace(/[^A-ZÑ]/g, "");
+        if (w.length !== n){ decir("La palabra debe tener " + n + " letras.", "err"); return; }
+        if (rows.indexOf(w) >= 0){ decir("Ya has probado esa palabra.", "err"); return; }
+        busy = true; decir("Comprobando…", "");
+        esPalabra(w.toLowerCase()).then(function(ok){
+          busy = false;
+          if (ok === null){ decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
+          if (!ok){ decir("“" + w + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
+          rows.push(w);
+          var st = {rows: rows.slice()};
+          if (w === target) st.result = "win";
+          else if (rows.length >= max) st.result = "fail";
+          result = st.result || "";
+          msg = ""; msgCls = "";
+          api.save(st);
+          pintar();
+        });
+      }
+
+      b.onclick = enviar;
+      inp.addEventListener("keydown", function(e){ if (e.key === "Enter") enviar(); });
+      inp.addEventListener("input", function(){
+        inp.value = inp.value.toUpperCase().replace(/[^A-ZÑ]/g, "");
+      });
+      inp.focus();
+    }
+  }
+
+  pintar();
+};
 })();

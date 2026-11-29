@@ -4,7 +4,7 @@ var TEST = true; // false al publicar
 var PLAN = [
  ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:3, solution:["pico"]}],
  ["Sopa de letras","Fácil",1,{id:"sopa", size:10, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
- ["Wordle","Fácil",1],
+ ["Wordle","Fácil",1,{id:"wordle", word:"TURRON", tries:5, showHint:false}],
  ["Adivina la canción","Fácil",1],
  ["Adivina el personaje","Fácil",1],
  ["Memoria de números","Fácil",1],
