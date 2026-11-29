@@ -5,12 +5,12 @@ var TEST = true;
 // [nombre, dificultad, tickets que da, configuración del juego]. null = por definir.
 var PLAN = [
  ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:4, solution:["pico"]}],
- ["Sopa de letras","Fácil",1],
+ ["Sopa de letras","Fácil",1,{id:"sopa", size:13, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELIZ"}],
  ["Wordle","Fácil",1],
  ["Adivina la canción","Fácil",1],
  ["Adivina el personaje","Fácil",1],
- ["Memoria de números","Fácil",1],
- ["Memoria de parejas","Fácil",1],
+ ["Memoria de números","Fácil",1,{id:"numeros", length:4, showMs:1600}],
+ ["Memoria de parejas","Fácil",1,{id:"memoria", pairs:["🎄","🎁","⭐","🔔","❄️","🕯️"]}],
  ["Crucigrama","Medio",1],
  ["Autodefinido","Medio",1],
  ["De la A a la Z","Medio",1],
@@ -143,7 +143,11 @@ function openDay(d){
     try {
       JUEGOS[cfg.id](host, cfg, S.progress[d] || null, {
         tickets: ticketsOf(d),
-        save: function(st){ S.progress[d] = st; S.done[d] = !!(st && st.result === "win"); save(); render(); }
+        save: function(st){ S.progress[d] = st; S.done[d] = !!(st && st.result === "win"); save(); render(); },
+        win: function(extra){
+          var st = Object.assign({}, extra || {}, {result:"win"});
+          S.progress[d] = st; S.done[d] = true; save(); render();
+        }
       });
     } catch(e){ host.innerHTML = '<p class="esc-msg err">Error en el juego: ' + e.message + '</p>'; }
     if (TEST) {

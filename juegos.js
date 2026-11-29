@@ -33,6 +33,192 @@ var JUEGOS = {};
     return e;
   }
 
+  /* ===== Sopa de letras =====
+   cfg: {
+     size: 13,
+     target: ["NAVIDAD","REGALO","HOGAR","AMOR"],   // visibles
+     hidden: "FELIZ"                                // oculta, cuenta para ganar
+   } */
+JUEGOS.sopa = function(root, cfg, estado, api){
+  var size = cfg.size || 13;
+  var target = (cfg.target || []).map(function(w){ return w.toUpperCase(); });
+  var hidden = (cfg.hidden || "").toUpperCase();
+  var todas = target.concat(hidden ? [hidden] : []);
+  var won = !!(estado && estado.result === "win");
+  var encontradas = (estado && estado.found) ? estado.found.slice() : [];
+
+  function shuffle(a){
+    for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  var DIRS = [[0,1],[1,0],[1,1],[1,-1],[0,-1],[-1,0],[-1,-1],[-1,1]];
+
+  function colocar(){
+    var grid = [];
+    for (var r = 0; r < size; r++){ grid[r] = []; for (var c = 0; c < size; c++) grid[r][c] = ""; }
+
+    var puestas = [];
+    var orden = shuffle(todas.slice());
+    for (var k = 0; k < orden.length; k++){
+      var w = orden[k], ok = false;
+      for (var intento = 0; intento < 200 && !ok; intento++){
+        var dir = DIRS[Math.floor(Math.random() * DIRS.length)];
+        var len = w.length;
+        var r0 = Math.floor(Math.random() * size);
+        var c0 = Math.floor(Math.random() * size);
+        var r1 = r0 + dir[0] * (len - 1);
+        var c1 = c0 + dir[1] * (len - 1);
+        if (r1 < 0 || r1 >= size || c1 < 0 || c1 >= size) continue;
+        var valida = true;
+        for (var i = 0; i < len; i++){
+          var rr = r0 + dir[0] * i, cc = c0 + dir[1] * i;
+          if (grid[rr][cc] && grid[rr][cc] !== w[i]) { valida = false; break; }
+        }
+        if (!valida) continue;
+        for (var j = 0; j < len; j++){
+          var r2 = r0 + dir[0] * j, c2 = c0 + dir[1] * j;
+          grid[r2][c2] = w[j];
+        }
+        puestas.push({ word: w, r0: r0, c0: c0, dr: dir[0], dc: dir[1], len: len });
+        ok = true;
+      }
+    }
+    var letras = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ";
+    for (var r = 0; r < size; r++) for (var c = 0; c < size; c++)
+      if (!grid[r][c]) grid[r][c] = letras[Math.floor(Math.random() * letras.length)];
+    return { grid: grid, puestas: puestas };
+  }
+
+  // La cuadrícula se regenera solo si no se ha ganado aún; si se gana, se conserva el estado.
+  var layout = colocar();
+
+  function celdasDe(p){
+    var out = [];
+    for (var i = 0; i < p.len; i++) out.push([p.r0 + p.dr * i, p.c0 + p.dc * i]);
+    return out;
+  }
+  function clave(a, b){
+    var x = a[0] * size + a[1], y = b[0] * size + b[1];
+    return x < y ? x + ":" + y : y + ":" + x;
+  }
+  // Válido si el trazo coincide con alguna palabra (en cualquier sentido) y no estaba ya encontrada.
+  function buscar(a, b){
+    for (var i = 0; i < layout.puestas.length; i++){
+      var p = layout.puestas[i];
+      if (p.len < 2) continue;
+      var celdas = celdasDe(p);
+      var primero = celdas[0], ultimo = celdas[celdas.length - 1];
+      var coincideDirecto = (a[0] === primero[0] && a[1] === primero[1] && b[0] === ultimo[0] && b[1] === ultimo[1]);
+      var coincideInverso = (a[0] === ultimo[0] && a[1] === ultimo[1] && b[0] === primero[0] && b[1] === primero[1]);
+      if ((coincideDirecto || coincideInverso) && encontradas.indexOf(p.word) < 0) return p;
+    }
+    return null;
+  }
+
+  function pintar(){
+    root.innerHTML = "";
+    var wrap = el("div", "sopa"); root.appendChild(wrap);
+
+    wrap.appendChild(el("p", "esc-ayuda",
+      "Encuentra las palabras de la lista. Toca la primera y la última letra de cada palabra. Hay una palabra escondida que también cuenta…"));
+
+    var lista = el("div", "sopa-lista");
+    target.forEach(function(w){
+      var s = el("span", "sopa-pal" + (encontradas.indexOf(w) >= 0 ? " hecha" : ""), w);
+      lista.appendChild(s);
+    });
+    if (hidden && encontradas.indexOf(hidden) >= 0){
+      lista.appendChild(el("span", "sopa-pal hecha oculta", hidden));
+    }
+    wrap.appendChild(lista);
+
+    var tab = el("div", "sopa-grid");
+    tab.style.gridTemplateColumns = "repeat(" + size + ", 1fr)";
+    var celdas = [];
+    for (var r = 0; r < size; r++) for (var c = 0; c < size; c++){
+      var b = el("button", "sopa-celda", layout.grid[r][c]);
+      b.type = "button";
+      b.dataset.r = r; b.dataset.c = c;
+      b.setAttribute("aria-label", "Fila " + (r + 1) + ", columna " + (c + 1) + ": " + layout.grid[r][c]);
+      tab.appendChild(b);
+      celdas.push(b);
+    }
+    wrap.appendChild(tab);
+
+    var msg = el("p", "esc-msg", ""); wrap.appendChild(msg);
+
+    if (won){
+      msg.textContent = "🎉 ¡Sopa completada! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets.") + ".";
+      msg.className = "esc-msg ok";
+    }
+
+    // Marcar las ya encontradas
+    encontradas.forEach(function(w){
+      var p = layout.puestas.filter(function(x){ return x.word === w; })[0];
+      if (!p) return;
+      celdasDe(p).forEach(function(rc){
+        var b = celdas[rc[0] * size + rc[1]];
+        if (b) b.classList.add("hecha");
+      });
+    });
+
+    var inicio = null;
+
+    function limpiarSeleccion(){
+      celdas.forEach(function(b){ b.classList.remove("sel"); });
+    }
+    function marcarTrazo(a, b){
+      limpiarSeleccion();
+      var dr = Math.sign(b[0] - a[0]), dc = Math.sign(b[1] - a[1]);
+      var dist = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      // Solo recto (horizontal, vertical o diagonal exacta)
+      if (!(a[0] === b[0] || a[1] === b[1] || Math.abs(b[0] - a[0]) === Math.abs(b[1] - a[1]))) return;
+      for (var i = 0; i <= dist; i++){
+        var rr = a[0] + dr * i, cc = a[1] + dc * i;
+        if (rr < 0 || rr >= size || cc < 0 || cc >= size) break;
+        celdas[rr * size + cc].classList.add("sel");
+      }
+    }
+
+    tab.addEventListener("pointerdown", function(e){
+      var b = e.target.closest(".sopa-celda"); if (!b) return;
+      if (won) return;
+      inicio = [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)];
+      limpiarSeleccion();
+      b.classList.add("sel");
+    });
+    tab.addEventListener("pointermove", function(e){
+      if (!inicio || won) return;
+      var b = e.target.closest(".sopa-celda"); if (!b) return;
+      marcarTrazo(inicio, [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)]);
+    });
+    tab.addEventListener("pointerup", function(e){
+      if (!inicio || won) return;
+      var b = e.target.closest(".sopa-celda");
+      if (b){
+        var fin = [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)];
+        var p = buscar(inicio, fin);
+        if (p && encontradas.indexOf(p.word) < 0){
+          encontradas.push(p.word);
+          api.save({found: encontradas.slice(), result: encontradas.length === todas.length ? "win" : ""});
+          var gano = encontradas.length === todas.length;
+          if (gano) won = true;
+          pintar();
+          return;
+        }
+      }
+      limpiarSeleccion();
+      inicio = null;
+    });
+    tab.addEventListener("pointerleave", function(){
+      if (inicio){ limpiarSeleccion(); inicio = null; }
+    });
+  }
+
+  pintar();
+};
+
   /* ===== De la A a la Z: ir de una palabra a otra cambiando una letra cada vez ===== */
   JUEGOS.escalera = function(root, cfg, estado, api){
     var from = cfg.from, to = cfg.to, max = cfg.tries, n = from.length;
