@@ -10,14 +10,15 @@
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:border-box}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px); -webkit-text-size-adjust:100%}
 body{
   margin:0; color:var(--snow); font:16px/1.5 var(--font-body);
   background:radial-gradient(ellipse at 50% -10%,#176148 0%,var(--pine) 45%,var(--pine-dark) 100%) fixed;
-  min-height:100vh;
+  min-height:100vh; min-height:100svh;
+  -webkit-tap-highlight-color:transparent;
 }
 
-/* Guirnalda de luces (único adorno animado fijo) */
+/* Guirnalda de luces */
 .garland{
   position:sticky; top:0; z-index:5; height:34px;
   padding-top:env(safe-area-inset-top,0px); box-sizing:content-box;
@@ -46,22 +47,23 @@ h2{font-size:1.35rem; margin:0 0 10px}
 .top{display:flex; gap:12px; flex-wrap:wrap; margin-bottom:28px}
 .status{flex:1 1 260px; background:rgba(0,0,0,.28); border:1px solid rgba(230,180,34,.45); border-radius:12px; padding:14px 16px}
 .status b{display:block; font-family:var(--font-title); font-size:1.3rem; color:var(--gold)}
-/* Contador de tickets flotante (esquina inferior derecha) */
+/* Contador de tickets flotante */
 .corner{
   position:fixed; right:14px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); z-index:6;
   background:var(--red); color:#fff; border:2px dashed var(--gold); border-radius:999px;
   padding:10px 18px; font-weight:700; font-size:1.1rem; box-shadow:0 4px 16px rgba(0,0,0,.4);
+  touch-action:manipulation;
 }
 .corner small{display:block; font-size:.7rem; font-weight:400; color:#ffe9b0; line-height:1.1}
 .bal-line{font-weight:700; margin:0 0 8px}
 
 /* Puertas-ticket */
-.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:14px; margin-bottom:36px}
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:12px; margin-bottom:36px}
 .door{
   position:relative; min-height:116px; padding:12px 8px 10px;
   display:flex; flex-direction:column; align-items:center; justify-content:space-between;
   background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:12px;
-  font:inherit; text-align:center; cursor:pointer;
+  font:inherit; text-align:center; cursor:pointer; touch-action:manipulation;
 }
 .door::before,.door::after{
   content:""; position:absolute; top:50%; width:16px; height:16px; border-radius:50%;
@@ -86,21 +88,35 @@ h2{font-size:1.35rem; margin:0 0 10px}
 .hist{margin:10px 0 0; padding-left:18px; color:var(--muted); font-size:.92rem}
 
 /* Botones */
-button{font:inherit; cursor:pointer; border-radius:8px; border:1px solid currentColor; background:transparent; color:inherit; padding:8px 14px}
+button{font:inherit; cursor:pointer; border-radius:8px; border:1px solid currentColor; background:transparent; color:inherit; padding:10px 14px; touch-action:manipulation}
 .panel button,dialog button{color:var(--ink)}
 button.primary{background:var(--red); border-color:var(--red); color:#fff; font-weight:700}
 button:disabled{opacity:.45; cursor:not-allowed}
 .door:focus-visible,button:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
 
-/* Ventana del minijuego */
-dialog{border:3px solid var(--gold); border-radius:14px; background:var(--card); color:var(--ink); width:min(460px,92vw); padding:22px}
+/* Ventana del minijuego: cabe y hace scroll en móvil */
+dialog{
+  border:3px solid var(--gold); border-radius:14px; background:var(--card); color:var(--ink);
+  width:min(460px,92vw);
+  max-height:calc(100vh - 24px); max-height:calc(100svh - 24px);
+  padding:22px 18px calc(18px + env(safe-area-inset-bottom,0px));
+  overflow:auto; -webkit-overflow-scrolling:touch;
+}
 dialog::backdrop{background:rgba(4,16,12,.72)}
 .big{font:700 3.2rem var(--font-title); margin:0; color:var(--red)}
 .ph{border:2px dashed var(--line); border-radius:10px; padding:26px 14px; text-align:center; color:var(--muted); margin:14px 0}
 .row{display:flex; gap:10px; flex-wrap:wrap; justify-content:flex-end; margin-top:12px}
 
-footer{display:flex; gap:10px; flex-wrap:wrap; font-size:.9rem}
+footer{display:flex; gap:10px; flex-wrap:wrap; font-size:.9rem; padding-bottom:env(safe-area-inset-bottom,0px)}
 footer button{color:#d7e8df}
+
+@media (max-width:420px){
+  main{padding-left:12px; padding-right:12px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr)); gap:10px}
+  .door{min-height:104px; padding:10px 6px 8px}
+  .door .num{font-size:2rem}
+  .corner{right:10px; bottom:calc(env(safe-area-inset-bottom,0px) + 10px); padding:8px 14px; font-size:1rem}
+}
 
 @media (prefers-reduced-motion:reduce){
   .garland{animation:none}
@@ -108,14 +124,23 @@ footer button{color:#d7e8df}
   .door:hover:not(:disabled){transform:none}
 }
 
-/* Juego: De la A a la Z */
-.esc{display:flex; flex-direction:column; align-items:center; gap:10px}
+/* Juego: De la A a la Z (tamaños fluidos para móvil) */
+.esc{display:flex; flex-direction:column; align-items:center; gap:10px; max-width:100%}
 .esc-ayuda{margin:0 0 4px; text-align:center; font-size:.92rem; color:var(--muted)}
 .esc-et{font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
-.esc-pal,.esc-row{display:flex; gap:8px}
-.tile{width:48px; height:54px; display:grid; place-items:center; font:700 1.6rem var(--font-title); color:#fff; background:var(--pine); border:2px solid var(--gold); border-radius:8px}
+.esc-pal,.esc-row{display:flex; gap:clamp(4px,2vw,8px); max-width:100%; flex-wrap:nowrap}
+.tile{
+  width:clamp(38px,11vw,48px); height:clamp(44px,12.5vw,54px);
+  display:grid; place-items:center; font:700 clamp(1.25rem,5vw,1.6rem) var(--font-title);
+  color:#fff; background:var(--pine); border:2px solid var(--gold); border-radius:8px;
+}
 .tile.meta{background:var(--red)}
-.esc-row input{width:48px; height:54px; padding:0; text-align:center; text-transform:uppercase; font:700 1.6rem var(--font-title); color:var(--ink); background:transparent; border:0; border-bottom:4px solid var(--line); border-radius:0}
+.esc-row input{
+  width:clamp(38px,11vw,48px); height:clamp(44px,12.5vw,54px);
+  padding:0; text-align:center; text-transform:uppercase;
+  font:700 clamp(1.25rem,5vw,1.6rem) var(--font-title);
+  color:var(--ink); background:transparent; border:0; border-bottom:4px solid var(--line); border-radius:0;
+}
 .esc-row.activa input{border-bottom-color:var(--red)}
 .esc-row.hecha input{border-bottom-color:transparent; background:color-mix(in srgb,var(--pine) 12%,var(--card)); border-radius:6px; opacity:1; -webkit-text-fill-color:var(--ink)}
 .esc-row.hecha input.cambio{color:var(--red); -webkit-text-fill-color:var(--red)}
