@@ -24,45 +24,66 @@ var JUEGOS = {};
   try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
   function guardarMemo(){ try { localStorage.setItem("dicCache", JSON.stringify(memo)); } catch(e) {} }
 
-  /* Devuelve una promesa: true = existe, false = no existe, null = no se pudo comprobar.
-     Prueba primero con la forma normalizada (sin tildes) y luego con la original en minúsculas. */
+  /* Comprueba si una página de Wiktionary es una entrada en español.
+     Si es una redirección, sigue el destino con redirects=1. */
+  function paginaEsEspanol(titulo){
+    var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
+      "&formatversion=2&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(titulo);
+    return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function(j){
+        var pg = j.query && j.query.pages && j.query.pages[0];
+        if (!pg || pg.missing || pg.invalid) return false;
+        if (!pg.revisions || !pg.revisions[0]) return false;
+        var content = pg.revisions[0].slots.main.content || "";
+        return /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(content);
+      });
+  }
+
+  /* Búsqueda en Wiktionary: devuelve true si algún resultado, normalizado,
+     coincide con la palabra normalizada. Cubre el caso turron -> turrón. */
+  function buscarEnWiktionary(palabra){
+    var url = "https://es.wiktionary.org/w/api.php?action=query&list=search&srsearch=" +
+      encodeURIComponent(palabra) + "&srlimit=10&formatversion=2&format=json&origin=*";
+    return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function(j){
+        var hits = (j.query && j.query.search) || [];
+        var objetivo = normaliza(palabra).toLowerCase();
+        for (var i = 0; i < hits.length; i++){
+          var titulo = hits[i].title || "";
+          if (normaliza(titulo).toLowerCase() === objetivo) return true;
+        }
+        return false;
+      });
+  }
+
+  /* Devuelve promesa: true = existe, false = no existe, null = no se pudo comprobar. */
   function esPalabra(w){
     var base = normaliza(w).toLowerCase();
     if (!base) return Promise.resolve(false);
     if (base in memo) return Promise.resolve(memo[base]);
 
-    function consulta(titulo){
-      var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
-        "&formatversion=2&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(titulo);
-      return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
-        .then(function(j){
-          var pg = j.query && j.query.pages && j.query.pages[0];
-          if (!pg || pg.missing || pg.invalid || !pg.revisions || !pg.revisions[0]) return false;
-          var content = pg.revisions[0].slots.main.content;
-          // Si es una redirección, no tiene la plantilla aquí; pero con redirects=1
-          // la API ya nos devuelve la página destino, así que basta con mirar la plantilla.
-          return /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(content);
-        });
-    }
-
-    // Probamos la forma normalizada y, si falla, la forma original (con tilde si la trae)
     var orig = String(w).toLowerCase();
     var candidatos = [base];
     if (orig !== base) candidatos.push(orig);
 
-    function intentar(i){
+    function intentarConsulta(i){
       if (i >= candidatos.length) return Promise.resolve(false);
-      return consulta(candidatos[i]).then(function(ok){
+      return paginaEsEspanol(candidatos[i]).then(function(ok){
         if (ok) return true;
-        return intentar(i + 1);
+        return intentarConsulta(i + 1);
       });
     }
 
-  return intentar(0).then(function(ok){
-    memo[base] = ok; guardarMemo();
-    return ok;
-  }).catch(function(){ return null; });
-}
+    // 1) Probamos páginas directas (con y sin tilde)
+    // 2) Si no, búsqueda por título normalizado
+    return intentarConsulta(0).then(function(ok){
+      if (ok) return true;
+      return buscarEnWiktionary(base);
+    }).then(function(ok){
+      memo[base] = ok; guardarMemo();
+      return ok;
+    }).catch(function(){ return null; });
+  }
 
   /* ===== Sopa de letras ===== */
   JUEGOS.sopa = function(root, cfg, estado, api){
@@ -349,7 +370,7 @@ var JUEGOS = {};
         b.onclick = enviar;
         inp.addEventListener("keydown", function(e){ if (e.key === "Enter") enviar(); });
         inp.addEventListener("input", function(){
-          inp.value = normaliza(inp.value);
+          inp.value = inp.value.toUpperCase().replace(/[^A-ZÑÁÉÍÓÚÜ]/g, "");
         });
         inp.focus();
       }
