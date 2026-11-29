@@ -20,96 +20,53 @@ var JUEGOS = {};
       .replace(/[^A-ZÑ]/g, "");
   }
 
+  /* ---- Diccionario: comprueba la palabra en el Wiktionary en español ---- */
   var memo = {};
-  try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
-  function guardarMemo(){ try { localStorage.setItem("dicCache", JSON.stringify(memo)); } catch(e) {} }
+  try {
+    localStorage.removeItem("dicCache"); // caché antigua (guardaba también los "no")
+    var guardado = JSON.parse(localStorage.getItem("dicCache2") || "{}");
+    for (var k in guardado) if (guardado[k] === true) memo[k] = true; // solo se recuerdan las palabras válidas
+  } catch(e) {}
+  function guardarMemo(){ try { localStorage.setItem("dicCache2", JSON.stringify(memo)); } catch(e) {} }
 
-  function paginaEsEspanol(titulo){
-    var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
-      "&formatversion=2&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(titulo);
-    return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
-      .then(function(j){
-        var pg = j.query && j.query.pages && j.query.pages[0];
-        if (!pg || pg.missing || pg.invalid) return false;
-        if (!pg.revisions || !pg.revisions[0]) return false;
-        var content = pg.revisions[0].slots.main.content || "";
-        return /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(content);
-      });
-  }
+  var ACENTOS = {a:["á"], e:["é"], i:["í"], o:["ó"], u:["ú","ü"]};
+  function poner(s, i, ch){ return s.slice(0, i) + ch + s.slice(i + 1); }
 
-  function buscarEnWiktionary(palabra){
-    var url = "https://es.wiktionary.org/w/api.php?action=query&list=search&srsearch=" +
-      encodeURIComponent(palabra) + "&srlimit=10&formatversion=2&format=json&origin=*";
-    return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
-      .then(function(j){
-        var hits = (j.query && j.query.search) || [];
-        var objetivo = normaliza(palabra).toLowerCase();
-        for (var i = 0; i < hits.length; i++){
-          if (normaliza(hits[i].title || "").toLowerCase() === objetivo) return true;
-        }
-        return false;
-      });
-  }
-
-  /* Genera variantes con tilde repuesta (una o dos vocales). */
-  function variantesConTilde(base){
-    var vocales = {A:"Á", E:"É", I:"Í", O:"Ó", U:"Ú"};
-    var b = base.toLowerCase();
-    var out = [];
-    for (var i = 0; i < b.length; i++){
-      var v = b[i].toUpperCase();
-      if (vocales[v]) out.push(b.slice(0,i) + vocales[v] + b.slice(i+1));
-    }
-    for (var i = 0; i < b.length; i++){
-      var vi = b[i].toUpperCase();
-      if (!vocales[vi]) continue;
-      for (var j = i + 1; j < b.length; j++){
-        var vj = b[j].toUpperCase();
-        if (vocales[vj]) out.push(b.slice(0,i) + vocales[vi] + b.slice(i+1, j) + vocales[vj] + b.slice(j+1));
-      }
-    }
-    return out;
-  }
-
-  function probarVariantes(base){
-    var vars = variantesConTilde(base);
-    function siguiente(k){
-      if (k >= vars.length) return Promise.resolve(false);
-      return paginaEsEspanol(vars[k]).then(function(ok){
-        if (ok) return true;
-        return siguiente(k + 1);
+  /* Formas posibles de escribir la palabra, siempre en minúscula: tal cual,
+     con una vocal con tilde (o diéresis) y con dos. */
+  function variantes(base){
+    var b = base.toLowerCase(), pos = [], out = [b];
+    for (var i = 0; i < b.length; i++) if (ACENTOS[b[i]]) pos.push(i);
+    pos.forEach(function(i){
+      ACENTOS[b[i]].forEach(function(ch){ out.push(poner(b, i, ch)); });
+    });
+    for (var x = 0; x < pos.length; x++) for (var y = x + 1; y < pos.length; y++){
+      ACENTOS[b[pos[x]]].forEach(function(c1){
+        ACENTOS[b[pos[y]]].forEach(function(c2){ out.push(poner(poner(b, pos[x], c1), pos[y], c2)); });
       });
     }
-    return siguiente(0);
+    return out.slice(0, 48); // la API admite hasta 50 títulos por consulta
   }
 
+  /* Devuelve una promesa: true = existe en español, false = no existe, null = no se pudo comprobar. */
   function esPalabra(w){
     var base = normaliza(w).toLowerCase();
     if (!base) return Promise.resolve(false);
-    if (base in memo) return Promise.resolve(memo[base]);
-
-    var orig = String(w).toLowerCase();
-    var candidatos = [base];
-    if (orig !== base) candidatos.push(orig);
-
-    function intentarConsulta(i){
-      if (i >= candidatos.length) return Promise.resolve(false);
-      return paginaEsEspanol(candidatos[i]).then(function(ok){
-        if (ok) return true;
-        return intentarConsulta(i + 1);
-      });
-    }
-
-    return intentarConsulta(0).then(function(ok){
-      if (ok) return true;
-      return buscarEnWiktionary(base);
-    }).then(function(ok){
-      if (ok) return true;
-      return probarVariantes(base);
-    }).then(function(ok){
-      memo[base] = ok; guardarMemo();
-      return ok;
-    }).catch(function(){ return null; });
+    if (memo[base] === true) return Promise.resolve(true);
+    var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
+      "&formatversion=2&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(variantes(base).join("|"));
+    return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+      .then(function(j){
+        var pgs = (j.query && j.query.pages) || [];
+        var ok = pgs.some(function(pg){
+          if (!pg || pg.missing || pg.invalid || !pg.revisions || !pg.revisions[0]) return false;
+          var m = pg.revisions[0].slots && pg.revisions[0].slots.main;
+          return /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test((m && m.content) || "");
+        });
+        if (ok){ memo[base] = true; guardarMemo(); }
+        return ok;
+      })
+      .catch(function(){ return null; });
   }
 
   /* ===== Sopa de letras ===== */
@@ -379,7 +336,7 @@ var JUEGOS = {};
           if (w.length !== n){ decir("La palabra debe tener " + n + " letras (sin contar tildes).", "err"); return; }
           if (rows.indexOf(w) >= 0){ decir("Ya has probado esa palabra.", "err"); return; }
           busy = true; decir("Comprobando…", "");
-          esPalabra(w).then(function(ok){
+          (w === target ? Promise.resolve(true) : esPalabra(w)).then(function(ok){
             busy = false;
             if (ok === null){ decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
             if (!ok){ decir("“" + w + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
@@ -432,7 +389,7 @@ var JUEGOS = {};
       if (dif(prev, w) !== 1){ decir("Cambia exactamente una letra de “" + prev.toUpperCase() + "”.", "err"); return; }
       if (w === from || rows.indexOf(w) >= 0){ decir("Esa palabra ya ha salido. Prueba con otra.", "err"); return; }
       busy = true; decir("Comprobando…", "");
-      esPalabra(w).then(function(ok){
+      (w === to ? Promise.resolve(true) : esPalabra(w)).then(function(ok){
         busy = false;
         if (ok === null){ decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
         if (!ok){ decir("“" + w.toUpperCase() + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
