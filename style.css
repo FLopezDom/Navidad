@@ -171,3 +171,27 @@ footer button{color:#d7e8df}
 .sopa-celda.sel{background:var(--gold); color:var(--ink)}
 .sopa-celda.hecha{background:color-mix(in srgb,var(--pine) 18%,var(--card)); color:var(--red)}
 .sopa-celda.hecha.sel{background:var(--gold)}
+
+/* Juego: Wordle */
+.wordle{display:flex; flex-direction:column; align-items:center; gap:10px; max-width:100%}
+.wordle-pista{margin:0; font-size:.9rem; color:var(--muted); text-align:center}
+.wordle-tablero{display:flex; flex-direction:column; gap:6px}
+.wordle-fila{display:flex; gap:6px; justify-content:center}
+.wordle-celda{
+  width:clamp(34px,10vw,46px); height:clamp(38px,11vw,50px);
+  display:grid; place-items:center;
+  font:700 clamp(1.1rem,4.5vw,1.5rem) var(--font-title);
+  color:var(--ink); background:var(--card);
+  border:2px solid var(--line); border-radius:6px;
+  text-transform:uppercase;
+}
+.wordle-fila.activa .wordle-celda:empty{border-color:var(--muted)}
+.wordle-celda.ok{background:#2e8b57; border-color:#2e8b57; color:#fff}
+.wordle-celda.cerca{background:var(--gold); border-color:var(--gold); color:var(--ink)}
+.wordle-celda.mal{background:#6b5d52; border-color:#6b5d52; color:#fff}
+.wordle-form{display:flex; gap:8px; align-items:center; margin-top:4px; width:100%; justify-content:center}
+.wordle-input{
+  font:700 1.1rem var(--font-body); text-transform:uppercase; text-align:center;
+  letter-spacing:.15em; width:min(60vw,220px); padding:10px;
+  border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink);
+}
