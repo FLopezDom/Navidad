@@ -148,6 +148,7 @@ footer button{color:#d7e8df}
 .esc-msg{min-height:1.5em; margin:2px 0; text-align:center; font-size:.92rem; color:var(--muted)}
 .esc-msg.err{color:var(--red)}
 .esc-msg.ok{color:var(--pine); font-weight:700}
+
 /* Juego: sopa de letras */
 .sopa{display:flex; flex-direction:column; align-items:center; gap:10px; max-width:100%}
 .sopa-lista{display:flex; flex-wrap:wrap; gap:6px 10px; justify-content:center; margin-bottom:4px}

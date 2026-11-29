@@ -5,7 +5,7 @@ var TEST = true;
 // [nombre, dificultad, tickets que da, configuración del juego]. null = por definir.
 var PLAN = [
  ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:4, solution:["pico"]}],
- ["Sopa de letras","Fácil",1,{id:"sopa", size:13, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELIZ"}],
+ ["Sopa de letras","Fácil",1,{id:"sopa", size:13, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
  ["Wordle","Fácil",1],
  ["Adivina la canción","Fácil",1],
  ["Adivina el personaje","Fácil",1],
