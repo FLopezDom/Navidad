@@ -1,13 +1,18 @@
 var JUEGOS = {};
 
 (function(){
-  var SEMILLA = [];
+  function el(tag, cls, txt){
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+
   var memo = {};
   try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
   function guardarMemo(){ try { localStorage.setItem("dicCache", JSON.stringify(memo)); } catch(e) {} }
 
   function esPalabra(w){
-    if (SEMILLA.indexOf(w) >= 0) return Promise.resolve(true);
     if (w in memo) return Promise.resolve(memo[w]);
     var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
       "&formatversion=2&format=json&origin=*&titles=" + encodeURIComponent(w);
@@ -20,13 +25,6 @@ var JUEGOS = {};
         return ok;
       })
       .catch(function(){ return null; });
-  }
-
-  function el(tag, cls, txt){
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (txt != null) e.textContent = txt;
-    return e;
   }
 
   /* ===== Sopa de letras ===== */
@@ -48,7 +46,6 @@ var JUEGOS = {};
     function colocar(){
       var grid = [];
       for (var r = 0; r < size; r++){ grid[r] = []; for (var c = 0; c < size; c++) grid[r][c] = ""; }
-
       var puestas = [];
       var orden = shuffle(todas.slice());
       for (var k = 0; k < orden.length; k++){
@@ -94,9 +91,9 @@ var JUEGOS = {};
         if (p.len < 2) continue;
         var cs = celdasDe(p);
         var primero = cs[0], ultimo = cs[cs.length - 1];
-        var coincideDirecto = (a[0] === primero[0] && a[1] === primero[1] && b[0] === ultimo[0] && b[1] === ultimo[1]);
-        var coincideInverso = (a[0] === ultimo[0] && a[1] === ultimo[1] && b[0] === primero[0] && b[1] === primero[1]);
-        if ((coincideDirecto || coincideInverso) && encontradas.indexOf(p.word) < 0) return p;
+        var directo = (a[0] === primero[0] && a[1] === primero[1] && b[0] === ultimo[0] && b[1] === ultimo[1]);
+        var inverso = (a[0] === ultimo[0] && a[1] === ultimo[1] && b[0] === primero[0] && b[1] === primero[1]);
+        if ((directo || inverso) && encontradas.indexOf(p.word) < 0) return p;
       }
       return null;
     }
@@ -145,7 +142,6 @@ var JUEGOS = {};
       });
 
       var inicio = null, ultimoToque = null, arrastrando = false;
-
       function limpiarSeleccion(){ celdas.forEach(function(b){ b.classList.remove("sel"); }); }
       function celdaEn(x, y){
         var e = document.elementFromPoint(x, y);
@@ -181,14 +177,9 @@ var JUEGOS = {};
         if (won) return;
         var b = e.target.closest(".sopa-celda"); if (!b) return;
         var rc = rcDe(b);
-        if (!ultimoToque){
-          ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel"); return;
-        }
-        if (!intentar(ultimoToque, rc)){
-          ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel");
-        } else {
-          ultimoToque = null;
-        }
+        if (!ultimoToque){ ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel"); return; }
+        if (!intentar(ultimoToque, rc)){ ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel"); }
+        else { ultimoToque = null; }
       });
 
       tab.addEventListener("pointerdown", function(e){
@@ -204,7 +195,7 @@ var JUEGOS = {};
         marcarTrazo(inicio, rcDe(b));
       });
       tab.addEventListener("pointerup", function(e){
-        if (!arrastrando || !inicio || won) { arrastrando = false; return; }
+        if (!arrastrando || !inicio || won){ arrastrando = false; return; }
         arrastrando = false;
         var b = celdaEn(e.clientX, e.clientY);
         if (b && intentar(inicio, rcDe(b))) return;
@@ -236,15 +227,15 @@ var JUEGOS = {};
     function enviar(){
       if (busy) return;
       var w = leer();
-      if (w.length < n) { decir("Rellena los " + n + " huecos.", "err"); return; }
+      if (w.length < n){ decir("Rellena los " + n + " huecos.", "err"); return; }
       var prev = rows.length ? rows[rows.length - 1] : from;
-      if (dif(prev, w) !== 1) { decir("Cambia exactamente una letra de “" + prev.toUpperCase() + "”.", "err"); return; }
-      if (w === from || rows.indexOf(w) >= 0) { decir("Esa palabra ya ha salido. Prueba con otra.", "err"); return; }
+      if (dif(prev, w) !== 1){ decir("Cambia exactamente una letra de “" + prev.toUpperCase() + "”.", "err"); return; }
+      if (w === from || rows.indexOf(w) >= 0){ decir("Esa palabra ya ha salido. Prueba con otra.", "err"); return; }
       busy = true; decir("Comprobando…", "");
       esPalabra(w).then(function(ok){
         busy = false;
-        if (ok === null) { decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
-        if (!ok) { decir("“" + w.toUpperCase() + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
+        if (ok === null){ decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
+        if (!ok){ decir("“" + w.toUpperCase() + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
         rows.push(w);
         var st = {rows: rows.slice()};
         if (w === to) st.result = "win"; else if (rows.length >= max) st.result = "fail";
@@ -262,15 +253,15 @@ var JUEGOS = {};
       w.appendChild(el("div", "esc-et", "Empiezas en"));
       w.appendChild(tiles(from, ""));
       var activa = result ? -1 : rows.length;
-      for (var r = 0; r < max; r++) {
+      for (var r = 0; r < max; r++){
         var row = el("div", "esc-row" + (r < rows.length ? " hecha" : "") + (r === activa ? " activa" : ""));
         var prev = r === 0 ? from : rows[r - 1];
-        for (var i = 0; i < n; i++) {
+        for (var i = 0; i < n; i++){
           var inp = document.createElement("input");
           inp.type = "text"; inp.maxLength = 1; inp.autocomplete = "off"; inp.spellcheck = false;
           inp.setAttribute("autocapitalize", "characters");
           inp.setAttribute("aria-label", "Intento " + (r + 1) + ", letra " + (i + 1));
-          if (r < rows.length) { inp.value = rows[r][i].toUpperCase(); inp.disabled = true; if (rows[r][i] !== prev[i]) inp.className = "cambio"; }
+          if (r < rows.length){ inp.value = rows[r][i].toUpperCase(); inp.disabled = true; if (rows[r][i] !== prev[i]) inp.className = "cambio"; }
           else if (r !== activa) inp.disabled = true;
           else inputs.push(inp);
           row.appendChild(inp);
@@ -283,9 +274,9 @@ var JUEGOS = {};
       msgEl.setAttribute("aria-live", "polite");
       w.appendChild(msgEl);
 
-      if (result === "win") {
+      if (result === "win"){
         decir("🎉 ¡Conseguido en " + rows.length + (rows.length === 1 ? " intento" : " intentos") + "! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
-      } else if (result === "fail") {
+      } else if (result === "fail"){
         var camino = [from].concat(cfg.solution || [], [to]).join(" → ").toUpperCase();
         decir("Se acabaron los intentos. Una solución era: " + camino + ".", "err");
       } else {
@@ -298,7 +289,7 @@ var JUEGOS = {};
             if (inp.value && i < inputs.length - 1) inputs[i + 1].focus();
           });
           inp.addEventListener("keydown", function(e){
-            if (e.key === "Backspace" && !inp.value && i > 0) { inputs[i - 1].value = ""; inputs[i - 1].focus(); e.preventDefault(); }
+            if (e.key === "Backspace" && !inp.value && i > 0){ inputs[i - 1].value = ""; inputs[i - 1].focus(); e.preventDefault(); }
             else if (e.key === "Enter") enviar();
             else if (e.key === "ArrowLeft" && i > 0) inputs[i - 1].focus();
             else if (e.key === "ArrowRight" && i < inputs.length - 1) inputs[i + 1].focus();
