@@ -24,8 +24,6 @@ var JUEGOS = {};
   try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
   function guardarMemo(){ try { localStorage.setItem("dicCache", JSON.stringify(memo)); } catch(e) {} }
 
-  /* Comprueba si una página de Wiktionary es una entrada en español.
-     Si es una redirección, sigue el destino con redirects=1. */
   function paginaEsEspanol(titulo){
     var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
       "&formatversion=2&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(titulo);
@@ -39,8 +37,6 @@ var JUEGOS = {};
       });
   }
 
-  /* Búsqueda en Wiktionary: devuelve true si algún resultado, normalizado,
-     coincide con la palabra normalizada. Cubre el caso turron -> turrón. */
   function buscarEnWiktionary(palabra){
     var url = "https://es.wiktionary.org/w/api.php?action=query&list=search&srsearch=" +
       encodeURIComponent(palabra) + "&srlimit=10&formatversion=2&format=json&origin=*";
@@ -49,14 +45,44 @@ var JUEGOS = {};
         var hits = (j.query && j.query.search) || [];
         var objetivo = normaliza(palabra).toLowerCase();
         for (var i = 0; i < hits.length; i++){
-          var titulo = hits[i].title || "";
-          if (normaliza(titulo).toLowerCase() === objetivo) return true;
+          if (normaliza(hits[i].title || "").toLowerCase() === objetivo) return true;
         }
         return false;
       });
   }
 
-  /* Devuelve promesa: true = existe, false = no existe, null = no se pudo comprobar. */
+  /* Genera variantes con tilde repuesta (una o dos vocales). */
+  function variantesConTilde(base){
+    var vocales = {A:"Á", E:"É", I:"Í", O:"Ó", U:"Ú"};
+    var b = base.toLowerCase();
+    var out = [];
+    for (var i = 0; i < b.length; i++){
+      var v = b[i].toUpperCase();
+      if (vocales[v]) out.push(b.slice(0,i) + vocales[v] + b.slice(i+1));
+    }
+    for (var i = 0; i < b.length; i++){
+      var vi = b[i].toUpperCase();
+      if (!vocales[vi]) continue;
+      for (var j = i + 1; j < b.length; j++){
+        var vj = b[j].toUpperCase();
+        if (vocales[vj]) out.push(b.slice(0,i) + vocales[vi] + b.slice(i+1, j) + vocales[vj] + b.slice(j+1));
+      }
+    }
+    return out;
+  }
+
+  function probarVariantes(base){
+    var vars = variantesConTilde(base);
+    function siguiente(k){
+      if (k >= vars.length) return Promise.resolve(false);
+      return paginaEsEspanol(vars[k]).then(function(ok){
+        if (ok) return true;
+        return siguiente(k + 1);
+      });
+    }
+    return siguiente(0);
+  }
+
   function esPalabra(w){
     var base = normaliza(w).toLowerCase();
     if (!base) return Promise.resolve(false);
@@ -74,11 +100,12 @@ var JUEGOS = {};
       });
     }
 
-    // 1) Probamos páginas directas (con y sin tilde)
-    // 2) Si no, búsqueda por título normalizado
     return intentarConsulta(0).then(function(ok){
       if (ok) return true;
       return buscarEnWiktionary(base);
+    }).then(function(ok){
+      if (ok) return true;
+      return probarVariantes(base);
     }).then(function(ok){
       memo[base] = ok; guardarMemo();
       return ok;
