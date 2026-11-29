@@ -163,58 +163,95 @@ JUEGOS.sopa = function(root, cfg, estado, api){
       });
     });
 
-    var inicio = null;
+var inicio = null;
 
-    function limpiarSeleccion(){
-      celdas.forEach(function(b){ b.classList.remove("sel"); });
-    }
-    function marcarTrazo(a, b){
-      limpiarSeleccion();
-      var dr = Math.sign(b[0] - a[0]), dc = Math.sign(b[1] - a[1]);
-      var dist = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
-      // Solo recto (horizontal, vertical o diagonal exacta)
-      if (!(a[0] === b[0] || a[1] === b[1] || Math.abs(b[0] - a[0]) === Math.abs(b[1] - a[1]))) return;
-      for (var i = 0; i <= dist; i++){
-        var rr = a[0] + dr * i, cc = a[1] + dc * i;
-        if (rr < 0 || rr >= size || cc < 0 || cc >= size) break;
-        celdas[rr * size + cc].classList.add("sel");
-      }
-    }
-
-    tab.addEventListener("pointerdown", function(e){
-      var b = e.target.closest(".sopa-celda"); if (!b) return;
-      if (won) return;
-      inicio = [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)];
-      limpiarSeleccion();
-      b.classList.add("sel");
-    });
-    tab.addEventListener("pointermove", function(e){
-      if (!inicio || won) return;
-      var b = e.target.closest(".sopa-celda"); if (!b) return;
-      marcarTrazo(inicio, [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)]);
-    });
-    tab.addEventListener("pointerup", function(e){
-      if (!inicio || won) return;
-      var b = e.target.closest(".sopa-celda");
-      if (b){
-        var fin = [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)];
-        var p = buscar(inicio, fin);
-        if (p && encontradas.indexOf(p.word) < 0){
-          encontradas.push(p.word);
-          api.save({found: encontradas.slice(), result: encontradas.length === todas.length ? "win" : ""});
-          var gano = encontradas.length === todas.length;
-          if (gano) won = true;
-          pintar();
-          return;
-        }
-      }
-      limpiarSeleccion();
-      inicio = null;
-    });
-    tab.addEventListener("pointerleave", function(){
-      if (inicio){ limpiarSeleccion(); inicio = null; }
-    });
+function limpiarSeleccion(){
+  celdas.forEach(function(b){ b.classList.remove("sel"); });
+}
+function celdaEn(x, y){
+  var e = document.elementFromPoint(x, y);
+  return e && e.closest ? e.closest(".sopa-celda") : null;
+}
+function rcDe(b){
+  return [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)];
+}
+function marcarTrazo(a, b){
+  limpiarSeleccion();
+  if (!(a[0] === b[0] || a[1] === b[1] || Math.abs(b[0] - a[0]) === Math.abs(b[1] - a[1]))) return;
+  var dr = Math.sign(b[0] - a[0]), dc = Math.sign(b[1] - a[1]);
+  var dist = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+  for (var i = 0; i <= dist; i++){
+    var rr = a[0] + dr * i, cc = a[1] + dc * i;
+    if (rr < 0 || rr >= size || cc < 0 || cc >= size) break;
+    celdas[rr * size + cc].classList.add("sel");
   }
+}
+function intentar(a, b){
+  var p = buscar(a, b);
+  if (p && encontradas.indexOf(p.word) < 0){
+    encontradas.push(p.word);
+    var gano = encontradas.length === todas.length;
+    api.save({found: encontradas.slice(), result: gano ? "win" : ""});
+    if (gano) won = true;
+    inicio = null;
+    pintar();
+    return true;
+  }
+  return false;
+}
+
+/* --- Toque simple: primera letra y luego última letra (modo "toca-toca") --- */
+var ultimoToque = null;
+tab.addEventListener("click", function(e){
+  if (won) return;
+  var b = e.target.closest(".sopa-celda"); if (!b) return;
+  var rc = rcDe(b);
+  if (!ultimoToque){
+    ultimoToque = rc;
+    limpiarSeleccion(); b.classList.add("sel");
+    return;
+  }
+  // Segundo toque: intenta la palabra
+  if (!intentar(ultimoToque, rc)){
+    // Si no hay palabra entre esos dos, reinicia con el nuevo como primera letra
+    ultimoToque = rc;
+    limpiarSeleccion(); b.classList.add("sel");
+  } else {
+    ultimoToque = null;
+  }
+});
+
+/* --- Arrastre con puntero (ratón o dedo), usando elementFromPoint --- */
+var arrastrando = false;
+tab.addEventListener("pointerdown", function(e){
+  if (won) return;
+  var b = e.target.closest(".sopa-celda"); if (!b) return;
+  // Solo para dedo/ratón, y solo si queremos arrastre (el click sigue funcionando)
+  arrastrando = true;
+  ultimoToque = null;
+  inicio = rcDe(b);
+  limpiarSeleccion();
+  b.classList.add("sel");
+  if (tab.setPointerCapture){ try { tab.setPointerCapture(e.pointerId); } catch(err){} }
+});
+tab.addEventListener("pointermove", function(e){
+  if (!arrastrando || !inicio || won) return;
+  var b = celdaEn(e.clientX, e.clientY); if (!b) return;
+  marcarTrazo(inicio, rcDe(b));
+});
+tab.addEventListener("pointerup", function(e){
+  if (!arrastrando || !inicio || won) { arrastrando = false; return; }
+  arrastrando = false;
+  var b = celdaEn(e.clientX, e.clientY);
+  if (b){
+    if (intentar(inicio, rcDe(b))) return;
+  }
+  limpiarSeleccion();
+  inicio = null;
+});
+tab.addEventListener("pointercancel", function(){
+  arrastrando = false; inicio = null; limpiarSeleccion();
+});
 
   pintar();
 };
