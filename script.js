@@ -2,29 +2,47 @@
 var YEAR = 2026;
 var TEST = true; // false al publicar
 var PLAN = [
- ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:3, solution:["pico"]}],
+ ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:3, solution:["peco","peso"]}],
+ ["Memoria de parejas","Fácil",1,{id:"parejas", pairs:8, maxErrors:6}],
  ["Sopa de letras","Fácil",1,{id:"sopa", size:10, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
  ["Wordle","Fácil",1,{id:"wordle", word:"TURRON", tries:5, showHint:false}],
+ ["Memoria de trazos","Fácil",1,{id:"casillas", grid:[3,4,5], cells:[3,5,7], seconds:3, maxErrors:1}],
  ["Adivina la canción","Fácil",1,{id:"cancion", audio:"Audio/Cancion1.mp3", answers:["WHEN I WAS YOUR MAN"]}],
- ["Adivina el personaje","Fácil",1],
- ["Memoria de números","Fácil",1],
- ["Memoria de parejas","Fácil",1],
- ["Crucigrama","Medio",1],
- ["Autodefinido","Medio",1],
- ["De la A a la Z","Medio",1],
- ["Wordle","Medio",1],
- ["Adivina el personaje","Medio",1],
- ["Memoria de números","Medio",1],
- ["Sopa de letras","Difícil",1],
- ["Crucigrama","Difícil",1],
- ["Memoria de trazos","Difícil",1]
+ ["Ahorcado","Fácil",1,{id:"ahorcado", word:"abrazo", maxErrors:3}],
+ ["Memoria de números","Fácil",1,{id:"numeros", digits:[3,5,7], seconds:3, maxErrors:1}],
+ ["Word Ladder","Medio",2,{id:"escalera", from:"manos", to:"coger", tries:5, solution:[]}],
+ ["Wordle","Medio",2,{id:"wordle", word:"RELIGION", tries:5, showHint:false}],
+ ["Adivina la canción","Medio",2,{id:"cancion", audio:"Audio/Cancion2.mp3", answers:["LA HOGUERA DE LOS CONTINENTES"]}],
+ ["Memoria de números","Medio",2,{id:"numeros", digits:[4,6,8], seconds:4, maxErrors:1}],
+ ["Ahorcado","Medio",2,{id:"ahorcado", word:"creativo", maxErrors:3}],
+ ["Memoria de parejas","Medio",2,{id:"parejas", pairs:12, maxErrors:12}],
+ ["Sopa de letras","Medio",2,{id:"sopa", size:14, target:["IMAGINACION","SOLIDARIDAD","QUERER","CALCETIN","HOGUERA","DESEO"], hidden:"FAMILIA"}],
+ ["Memoria de trazos","Medio",2,{id:"casillas", grid:[4,5,6], cells:[5,8,11], seconds:3, maxErrors:1}],
+ ["Ahorcado","Difícil",3,{id:"ahorcado", word:"introvertido", maxErrors:3}],
+ ["Word Ladder","Difícil",3,{id:"escalera", from:"regalo", to:"pelota", tries:8, solution:[]}],
+ ["Memoria de parejas","Difícil",3,{id:"parejas", pairs:16, maxErrors:20}],
+ ["Sopa de letras","Difícil",3,{id:"sopa", size:16, target:["TIEMPO","IMPORTANCIA","UNION","CONTACTO","VIDA","CELEBRACION","APOYO","RECUERDOS","COMIDA","DULCES"], hidden:"MOMENTOS"}],
+ ["Memoria de trazos","Difícil",3,{id:"casillas", grid:[5,6,7], cells:[8,10,14], seconds:3, maxErrors:1}],
+ ["Wordle","Difícil",3,{id:"wordle", word:"PERFECCION", tries:5, showHint:false}],
+ ["Memoria de números","Difícil",3,{id:"numeros", digits:[5,7,9], seconds:5, maxErrors:1}],
+ ["Adivina la canción","Difícil",3,{id:"cancion", audio:"Audio/Cancion3.mp3", answers:["WHEN I WAS YOUR MAN"]}]
 ];
 while (PLAN.length < 24) PLAN.push([null, null, 1]);
 var PRIZES = [
- {id:"p1", name:"Premio pequeño", cost:3},
- {id:"p2", name:"Premio mediano", cost:6},
- {id:"p3", name:"Premio grande", cost:10},
- {id:"p4", name:"Premio final", cost:20}
+ {id:"p01", name:"Abrazo", cost:1},
+ {id:"p02", name:"Beso", cost:1},
+ {id:"p03", name:"Masaje", cost:4},
+ {id:"p04", name:"Dulces", cost:6},
+ {id:"p05", name:"Flores", cost:8},
+ {id:"p06", name:"Autocine", cost:10},
+ {id:"p07", name:"Hamburguesitas", cost:12},
+ {id:"p08", name:"Prenda de ropa", cost:12},
+ {id:"p09", name:"Colonia", cost:16},
+ {id:"p10", name:"Cine", cost:16},
+ {id:"p11", name:"Cena", cost:20},
+ {id:"p12", name:"Escape room", cost:20},
+ {id:"p13", name:"Escapadita", cost:24},
+ {id:"p14", name:"Concierto/Teatro", cost:24}
 ];
 /* ========================= */
 

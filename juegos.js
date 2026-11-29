@@ -591,4 +591,436 @@ var JUEGOS = {};
     }
     pintar();
   };
+
+  /* ===== Ahorcado ===== */
+  JUEGOS.ahorcado = function(root, cfg, estado, api){
+    var palabra = String(cfg.word || "");
+    var max = cfg.maxErrors > 0 ? cfg.maxErrors : 6;
+    var letras = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+    var usadas = (estado && estado.guessed) ? estado.guessed.map(normaliza).filter(Boolean) : [];
+    var result = (estado && estado.result) || "";
+    var chars = palabra.split("").map(function(c){ return {orig: c, n: normaliza(c)}; });
+    var necesarias = [];
+    chars.forEach(function(c){ if (c.n && necesarias.indexOf(c.n) < 0) necesarias.push(c.n); });
+
+    function errores(){ return usadas.filter(function(l){ return necesarias.indexOf(l) < 0; }).length; }
+    function completa(){ return necesarias.every(function(l){ return usadas.indexOf(l) >= 0; }); }
+
+    function elegir(l){
+      if (result || usadas.indexOf(l) >= 0) return;
+      usadas.push(l);
+      var st = {guessed: usadas.slice()};
+      if (completa()) st.result = "win"; else if (errores() >= max) st.result = "fail";
+      result = st.result || "";
+      api.save(st);
+      pintar();
+    }
+
+    /* Teclado físico: se escucha mientras el juego está en pantalla */
+    function tecla(e){
+      if (root.isConnected === false){ quitar(); return; }
+      if (result || e.ctrlKey || e.metaKey || e.altKey || !e.key || e.key.length !== 1) return;
+      var l = normaliza(e.key);
+      if (l.length === 1) elegir(l);
+    }
+    function quitar(){ window.removeEventListener("keydown", tecla); }
+    window.addEventListener("keydown", tecla);
+    var dlg = root.closest ? root.closest("dialog") : null;
+    if (dlg) dlg.addEventListener("close", quitar, {once: true});
+
+    function pintar(){
+      root.innerHTML = "";
+      var fallos = errores();
+      var w = el("div", "ah"); root.appendChild(w);
+      w.appendChild(el("p", "esc-ayuda", "Adivina la palabra eligiendo letras. Puedes fallar hasta " + max + (max === 1 ? " vez." : " veces.")));
+      if (cfg.hint) w.appendChild(el("p", "mus-pista", "Pista: " + cfg.hint));
+
+      var vidas = el("div", "ah-vidas"); vidas.setAttribute("aria-label", "Fallos: " + fallos + " de " + max);
+      for (var i = 0; i < max; i++) vidas.appendChild(el("span", "ah-vida" + (i < fallos ? " perdida" : "")));
+      w.appendChild(vidas);
+      w.appendChild(el("div", "ah-fallos", "Fallos: " + fallos + " de " + max));
+
+      var pal = el("div", "ah-palabra"); w.appendChild(pal);
+      var grupo = el("div", "ah-grupo"); pal.appendChild(grupo);
+      chars.forEach(function(c){
+        if (c.n){
+          var vis = usadas.indexOf(c.n) >= 0, rev = result === "fail" && !vis;
+          grupo.appendChild(el("span", "ah-letra" + (rev ? " rev" : ""), (vis || rev) ? c.orig.toUpperCase() : ""));
+        } else if (/\s/.test(c.orig)){
+          grupo = el("div", "ah-grupo"); pal.appendChild(grupo);
+        } else {
+          grupo.appendChild(el("span", "ah-signo", c.orig));
+        }
+      });
+
+      var tec = el("div", "ah-teclado"); w.appendChild(tec);
+      letras.forEach(function(l){
+        var b = el("button", "ah-tecla", l); b.type = "button"; b.setAttribute("aria-label", "Letra " + l);
+        if (usadas.indexOf(l) >= 0){ b.disabled = true; b.className += necesarias.indexOf(l) >= 0 ? " ok" : " mal"; }
+        else if (result) b.disabled = true;
+        b.onclick = function(){ elegir(l); };
+        tec.appendChild(b);
+      });
+
+      var m = el("p", "esc-msg", ""); m.setAttribute("aria-live", "polite"); w.appendChild(m);
+      if (result === "win"){
+        m.textContent = "🎉 ¡Lo has conseguido! Era “" + palabra.toUpperCase() + "”. Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets.");
+        m.className = "esc-msg ok";
+      } else if (result === "fail"){
+        m.textContent = "Te has quedado sin fallos. La palabra era “" + palabra.toUpperCase() + "”.";
+        m.className = "esc-msg err";
+      }
+    }
+    pintar();
+  };
+
+  /* ===== Memoria de parejas ===== */
+  var SIMBOLOS = ["🎄","🎅","⛄","🎁","🔔","⭐","🦌","🍪","🧦","🕯️","❄️","🍬","🎶","🧣","🥛","🌟"];
+  var COLUMNAS = [0, 2, 2, 3, 4, 5, 4, 5, 4, 6, 5, 6, 6, 7, 7, 6, 8]; // columnas según el nº de parejas
+  function barajar(a){
+    for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  JUEGOS.parejas = function(root, cfg, estado, api){
+    var pool = (cfg.symbols && cfg.symbols.length) ? cfg.symbols.slice() : SIMBOLOS.slice();
+    var pares = Math.max(1, Math.min(16, Math.floor(cfg.pairs || 6), pool.length));
+    var vidas = cfg.maxErrors > 0 ? Math.floor(cfg.maxErrors) : Infinity;   // sin maxErrors: fallos ilimitados
+    var espera = cfg.mismatchMs >= 0 ? cfg.mismatchMs : 900;                // ms que se ven dos cartas distintas
+    var vista = cfg.previewMs > 0 ? cfg.previewMs : 0;                       // ms que se enseñan todas al empezar
+    var cols = cfg.cols > 0 ? Math.floor(cfg.cols) : COLUMNAS[pares];
+
+    var guardado = estado && estado.deck && estado.deck.length === pares * 2;
+    var deck;
+    if (guardado) deck = estado.deck.slice();
+    else { var base = barajar(pool.slice()).slice(0, pares); deck = barajar(base.concat(base)); }
+    var matched = guardado && estado.matched ? estado.matched.slice() : [];
+    var errores = guardado && estado.errors ? estado.errors : 0;
+    var result = guardado && estado.result ? estado.result : "";
+    var abiertas = [], bloqueado = false, previsualizando = false;
+    var cartas = [], vidasEl = null, infoEl = null, msgEl = null;
+
+    function esImagen(s){ return /\.(png|jpe?g|gif|webp|svg)$/i.test(String(s)); }
+
+    function refrescar(){
+      var revela = result === "fail" || previsualizando;
+      cartas.forEach(function(b, i){
+        var par = matched.indexOf(i) >= 0;
+        var up = par || abiertas.indexOf(i) >= 0 || revela;
+        b.className = "mem-carta" + (up ? " up" : "") + (par ? " par" : "") + (result === "fail" && !par ? " rev" : "");
+        b.setAttribute("aria-label", "Carta " + (i + 1) + (up && !esImagen(deck[i]) ? ": " + deck[i] : ""));
+      });
+      if (vidasEl){
+        vidasEl.innerHTML = "";
+        for (var v = 0; v < vidas; v++) vidasEl.appendChild(el("span", "ah-vida" + (v < errores ? " perdida" : "")));
+      }
+      infoEl.textContent = "Parejas: " + (matched.length / 2) + " de " + pares + (isFinite(vidas) ? "" : " · Fallos: " + errores);
+      if (result === "win"){
+        msgEl.textContent = "🎉 ¡Todas las parejas! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets.");
+        msgEl.className = "esc-msg ok";
+      } else if (result === "fail"){
+        msgEl.textContent = "Te has quedado sin vidas. Estas eran las parejas.";
+        msgEl.className = "esc-msg err";
+      }
+    }
+
+    function pulsar(i){
+      if (result || bloqueado || previsualizando || matched.indexOf(i) >= 0 || abiertas.indexOf(i) >= 0) return;
+      abiertas.push(i);
+      if (abiertas.length < 2){ refrescar(); return; }
+      var a = abiertas[0], b = abiertas[1], st;
+      if (deck[a] === deck[b]){
+        matched.push(a, b); abiertas = [];
+        st = {deck: deck.slice(), matched: matched.slice(), errors: errores};
+        if (matched.length === deck.length) st.result = "win";
+        result = st.result || "";
+        api.save(st); refrescar();
+      } else {
+        errores++;
+        st = {deck: deck.slice(), matched: matched.slice(), errors: errores};
+        if (errores >= vidas) st.result = "fail";
+        result = st.result || "";
+        api.save(st);
+        bloqueado = true; refrescar();
+        if (!result) setTimeout(function(){ abiertas = []; bloqueado = false; refrescar(); }, espera);
+      }
+    }
+
+    function pintar(){
+      root.innerHTML = "";
+      var w = el("div", "mem"); root.appendChild(w);
+      w.appendChild(el("p", "esc-ayuda", "Da la vuelta a dos cartas cada vez y encuentra todas las parejas. " +
+        (isFinite(vidas) ? "Tienes " + vidas + (vidas === 1 ? " vida" : " vidas") + ": cada pareja que no coincide gasta una." : "No hay límite de fallos.")));
+      if (isFinite(vidas)){ vidasEl = el("div", "ah-vidas"); w.appendChild(vidasEl); }
+      infoEl = el("div", "mem-info"); w.appendChild(infoEl);
+
+      var grid = el("div", "mem-grid"); grid.style.setProperty("--cols", cols); w.appendChild(grid);
+      cartas = deck.map(function(s, i){
+        var b = el("button", "mem-carta"); b.type = "button";
+        var inner = el("span", "mem-in");
+        inner.appendChild(el("span", "mem-dorso", "❄"));
+        var cara = el("span", "mem-cara");
+        if (esImagen(s)){ var im = document.createElement("img"); im.src = s; im.alt = ""; im.draggable = false; cara.appendChild(im); }
+        else cara.textContent = s;
+        inner.appendChild(cara); b.appendChild(inner);
+        b.onclick = function(){ pulsar(i); };
+        grid.appendChild(b);
+        return b;
+      });
+      msgEl = el("p", "esc-msg", ""); msgEl.setAttribute("aria-live", "polite"); w.appendChild(msgEl);
+
+      if (!estado && vista > 0){
+        previsualizando = true;
+        setTimeout(function(){ previsualizando = false; refrescar(); }, vista);
+      }
+      refrescar();
+    }
+    pintar();
+  };
+
+  /* ===== Memoria de números ===== */
+  JUEGOS.numeros = function(root, cfg, estado, api){
+    var digitos = (cfg.digits && cfg.digits.length) ? cfg.digits.map(function(d){ return Math.max(1, Math.floor(d)); }) : [3, 5, 7];
+    var N = digitos.length;
+    var vidas = cfg.maxErrors > 0 ? Math.floor(cfg.maxErrors) : 1;   // por defecto, un fallo termina el juego
+    function segundos(r){
+      var s = Array.isArray(cfg.seconds) ? cfg.seconds[Math.min(r, cfg.seconds.length - 1)] : cfg.seconds;
+      return s > 0 ? s : 3;
+    }
+    function generar(d){
+      var t = String(1 + Math.floor(Math.random() * 9));
+      for (var i = 1; i < d; i++) t += Math.floor(Math.random() * 10);
+      return t;
+    }
+
+    var ronda = (estado && estado.round) || 0;
+    var errores = (estado && estado.errors) || 0;
+    var num = (estado && estado.num) || "";
+    var result = (estado && estado.result) || "";
+    var ultimo = (estado && estado.last) || "";
+    var aviso = "", avisoCls = "", msgEl = null, fase = "";
+    if (num && num.length !== digitos[ronda]) num = "";
+    if (!result && ronda >= N){ result = "win"; api.save({round: ronda, errors: errores, result: "win"}); }
+    fase = result ? "final" : (num ? "escribir" : "intro");
+    if (fase === "escribir") aviso = "Ya has visto el número de esta ronda: escríbelo de memoria.";
+
+    function decir(t, c){ aviso = t; avisoCls = c || ""; if (msgEl){ msgEl.textContent = t; msgEl.className = "esc-msg " + avisoCls; } }
+
+    function empezar(){
+      num = generar(digitos[ronda]);
+      api.save({round: ronda, errors: errores, num: num});
+      aviso = ""; avisoCls = ""; fase = "ver"; pintar();
+      setTimeout(function(){ if (fase === "ver" && !result){ fase = "escribir"; pintar(); } }, segundos(ronda) * 1000);
+    }
+
+    function comprobar(valor){
+      if (valor.length !== digitos[ronda]){ decir("Escribe las " + digitos[ronda] + " cifras.", "err"); return; }
+      if (valor === num){
+        ronda++; num = "";
+        if (ronda >= N){ result = "win"; api.save({round: ronda, errors: errores, result: "win"}); fase = "final"; }
+        else { api.save({round: ronda, errors: errores, num: ""}); aviso = "✓ ¡Correcto!"; avisoCls = "ok"; fase = "intro"; }
+      } else {
+        var era = num; errores++;
+        if (errores >= vidas){
+          result = "fail"; ultimo = era; num = "";
+          api.save({round: ronda, errors: errores, result: "fail", last: era}); fase = "final";
+        } else {
+          num = ""; api.save({round: ronda, errors: errores, num: ""});
+          var q = vidas - errores;
+          aviso = "✗ No era ese: era " + era + ". Te quedan " + q + (q === 1 ? " vida." : " vidas."); avisoCls = "err"; fase = "intro";
+        }
+      }
+      pintar();
+    }
+
+    function pintar(){
+      root.innerHTML = "";
+      var w = el("div", "nm"); root.appendChild(w);
+      w.appendChild(el("p", "esc-ayuda", "Verás un número durante unos segundos. Cuando desaparezca, escríbelo. Hay " + N + (N === 1 ? " ronda" : " rondas") + "." +
+        (vidas === 1 ? " Un fallo y se acaba." : "")));
+
+      var pts = el("div", "nm-puntos"); w.appendChild(pts);
+      for (var r = 0; r < N; r++) pts.appendChild(el("span", "nm-punto" + (r < ronda ? " hecha" : (r === ronda && !result ? " actual" : ""))));
+      if (vidas > 1){
+        var v = el("div", "ah-vidas"); w.appendChild(v);
+        for (var k = 0; k < vidas; k++) v.appendChild(el("span", "ah-vida" + (k < errores ? " perdida" : "")));
+      }
+
+      if (fase === "intro"){
+        w.appendChild(el("p", "nm-info", "Ronda " + (ronda + 1) + " de " + N + ": " + digitos[ronda] + " dígitos, " + segundos(ronda) + " s para memorizarlos."));
+        var b = el("button", "primary", "Empezar ronda"); b.type = "button"; b.onclick = empezar; w.appendChild(b);
+      } else if (fase === "ver"){
+        w.appendChild(el("p", "nm-info", "Ronda " + (ronda + 1) + " de " + N + ". ¡Memoriza!"));
+        var c = el("div", "nm-cifras"); w.appendChild(c);
+        for (var i = 0; i < num.length; i++) c.appendChild(el("div", "nm-cifra", num[i]));
+        var barra = el("div", "nm-barra"), prog = el("div", "nm-prog");
+        prog.style.animationDuration = segundos(ronda) + "s"; barra.appendChild(prog); w.appendChild(barra);
+      } else if (fase === "escribir"){
+        w.appendChild(el("p", "nm-info", "Ronda " + (ronda + 1) + " de " + N + ". Escribe el número de " + digitos[ronda] + " cifras."));
+        var f = el("div", "nm-form"); w.appendChild(f);
+        var inp = document.createElement("input");
+        inp.type = "text"; inp.className = "nm-input"; inp.maxLength = digitos[ronda];
+        inp.setAttribute("inputmode", "numeric"); inp.setAttribute("pattern", "[0-9]*");
+        inp.autocomplete = "off"; inp.setAttribute("aria-label", "Número que has visto");
+        f.appendChild(inp);
+        var ok = el("button", "primary", "Comprobar"); ok.type = "button"; f.appendChild(ok);
+        inp.addEventListener("input", function(){ inp.value = inp.value.replace(/\D/g, ""); });
+        inp.addEventListener("keydown", function(e){ if (e.key === "Enter") comprobar(inp.value); });
+        ok.onclick = function(){ comprobar(inp.value); };
+        setTimeout(function(){ if (inp.focus) inp.focus(); }, 0);
+      }
+
+      msgEl = el("p", "esc-msg " + avisoCls, aviso); msgEl.setAttribute("aria-live", "polite"); w.appendChild(msgEl);
+      if (fase === "final"){
+        if (result === "win") decir("🎉 ¡Has superado todas las rondas! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
+        else decir("Has fallado en la ronda " + (ronda + 1) + (ultimo ? ": el número era " + ultimo + "." : "."), "err");
+      }
+    }
+    pintar();
+  };
+
+  /* ===== Memoria de patrón en casillero ===== */
+  JUEGOS.casillas = function(root, cfg, estado, api){
+    var cantidades = (cfg.cells && cfg.cells.length) ? cfg.cells.map(function(c){ return Math.max(1, Math.floor(c)); }) : [3, 5, 7];
+    var N = cantidades.length;
+    var vidas = cfg.maxErrors > 0 ? Math.floor(cfg.maxErrors) : 1;   // por defecto, un fallo termina el juego
+
+    function porRonda(v, r, def){
+      if (Array.isArray(v)) return v.length ? v[Math.min(r, v.length - 1)] : def;
+      return v != null ? v : def;
+    }
+    function segundos(r){ var s = porRonda(cfg.seconds, r, 3); return s > 0 ? s : 3; }
+    /* grid: 4 = tablero de 4x4; "5x3" = 5 columnas y 3 filas */
+    function dims(r){
+      var g = porRonda(cfg.grid, r, 3), m = /^\s*(\d+)\s*[x×]\s*(\d+)\s*$/i.exec(String(g));
+      var c = m ? parseInt(m[1], 10) : Math.floor(Number(g));
+      var f = m ? parseInt(m[2], 10) : Math.floor(Number(g));
+      if (!(c >= 1)) c = 3; if (!(f >= 1)) f = 3;
+      if (c * f < 2) c = 2;
+      return {c: c, f: f};
+    }
+    function cuantas(r){ var d = dims(r); return Math.min(cantidades[r], d.c * d.f - 1); }
+    function generar(r){
+      var d = dims(r), idx = [];
+      for (var i = 0; i < d.c * d.f; i++) idx.push(i);
+      return barajar(idx).slice(0, cuantas(r)).sort(function(a, b){ return a - b; });
+    }
+
+    var ronda = (estado && estado.round) || 0;
+    var errores = (estado && estado.errors) || 0;
+    var pat = (estado && estado.pat) ? estado.pat.slice() : [];
+    var result = (estado && estado.result) || "";
+    var ultimo = (estado && estado.last) || null;
+    var sel = [], aviso = "", avisoCls = "", msgEl = null, infoSel = null, celdas = [], fase = "";
+    if (pat.length && (ronda >= N || pat.length !== cuantas(ronda))) pat = [];
+    if (!result && ronda >= N){ result = "win"; api.save({round: ronda, errors: errores, result: "win"}); }
+    fase = result ? "final" : (pat.length ? "escribir" : "intro");
+    if (fase === "escribir") aviso = "Ya has visto el patrón de esta ronda: márcalo de memoria.";
+
+    function decir(t, c){ aviso = t; avisoCls = c || ""; if (msgEl){ msgEl.textContent = t; msgEl.className = "esc-msg " + avisoCls; } }
+
+    function empezar(){
+      pat = generar(ronda);
+      api.save({round: ronda, errors: errores, pat: pat.slice()});
+      aviso = ""; avisoCls = ""; sel = []; fase = "ver"; pintar();
+      setTimeout(function(){ if (fase === "ver" && !result){ fase = "escribir"; pintar(); } }, segundos(ronda) * 1000);
+    }
+
+    function comprobar(){
+      var n = pat.length;
+      if (sel.length !== n){ decir("Marca exactamente " + n + (n === 1 ? " casilla." : " casillas."), "err"); return; }
+      var bien = sel.every(function(i){ return pat.indexOf(i) >= 0; });
+      if (bien){
+        ronda++; pat = []; sel = [];
+        if (ronda >= N){ result = "win"; api.save({round: ronda, errors: errores, result: "win"}); fase = "final"; }
+        else { api.save({round: ronda, errors: errores, pat: []}); aviso = "✓ ¡Correcto!"; avisoCls = "ok"; fase = "intro"; }
+      } else {
+        errores++;
+        if (errores >= vidas){
+          result = "fail"; ultimo = {pat: pat.slice(), sel: sel.slice()};
+          api.save({round: ronda, errors: errores, result: "fail", last: ultimo}); fase = "final";
+        } else {
+          pat = []; sel = []; api.save({round: ronda, errors: errores, pat: []});
+          var q = vidas - errores;
+          aviso = "✗ Ese no era el patrón. Te quedan " + q + (q === 1 ? " vida." : " vidas."); avisoCls = "err"; fase = "intro";
+        }
+      }
+      pintar();
+    }
+
+    function marcar(i){
+      var k = sel.indexOf(i);
+      if (k >= 0) sel.splice(k, 1);
+      else if (sel.length >= pat.length){ decir("Ya has marcado " + pat.length + ". Quita alguna para cambiarla.", "err"); return; }
+      else sel.push(i);
+      if (aviso){ decir("", ""); }
+      celdas.forEach(function(c, j){ c.className = "pt-celda" + (sel.indexOf(j) >= 0 ? " sel" : ""); });
+      if (infoSel) infoSel.textContent = "Marcadas: " + sel.length + " de " + pat.length;
+    }
+
+    function tablero(modo){
+      var d = dims(ronda), t = el("div", "pt-tablero");
+      t.style.setProperty("--cols", d.c);
+      celdas = [];
+      for (var i = 0; i < d.c * d.f; i++){
+        (function(i){
+          var interactiva = modo === "escribir";
+          var c = el(interactiva ? "button" : "div", "pt-celda");
+          if (interactiva){ c.type = "button"; c.onclick = function(){ marcar(i); }; }
+          var enPat = (modo === "final" && ultimo ? ultimo.pat : pat).indexOf(i) >= 0;
+          var enSel = modo === "final" && ultimo ? ultimo.sel.indexOf(i) >= 0 : sel.indexOf(i) >= 0;
+          var est = "", txt = "";
+          if (modo === "ver" && enPat) est = " on";
+          else if (modo === "escribir" && enSel) est = " sel";
+          else if (modo === "final"){
+            if (enPat && enSel){ est = " ok"; txt = "✓"; }
+            else if (enPat){ est = " miss"; txt = "●"; }
+            else if (enSel){ est = " bad"; txt = "✗"; }
+          }
+          c.className = "pt-celda" + est; c.textContent = txt;
+          c.setAttribute("aria-label", "Fila " + (Math.floor(i / d.c) + 1) + ", columna " + (i % d.c + 1));
+          celdas.push(c); t.appendChild(c);
+        })(i);
+      }
+      return t;
+    }
+
+    function pintar(){
+      root.innerHTML = "";
+      var w = el("div", "nm"); root.appendChild(w);
+      w.appendChild(el("p", "esc-ayuda", "Verás unas casillas marcadas durante unos segundos. Cuando desaparezcan, marca las mismas. Hay " + N + (N === 1 ? " ronda" : " rondas") + "." +
+        (vidas === 1 ? " Un fallo y se acaba." : "")));
+      var pts = el("div", "nm-puntos"); w.appendChild(pts);
+      for (var r = 0; r < N; r++) pts.appendChild(el("span", "nm-punto" + (r < ronda ? " hecha" : (r === ronda && !result ? " actual" : ""))));
+      if (vidas > 1){
+        var v = el("div", "ah-vidas"); w.appendChild(v);
+        for (var k = 0; k < vidas; k++) v.appendChild(el("span", "ah-vida" + (k < errores ? " perdida" : "")));
+      }
+      infoSel = null;
+      var d = dims(ronda);
+      if (fase === "intro"){
+        w.appendChild(el("p", "nm-info", "Ronda " + (ronda + 1) + " de " + N + ": tablero de " + d.c + "×" + d.f + ", " + cuantas(ronda) + " casillas, " + segundos(ronda) + " s para memorizarlas."));
+        var b = el("button", "primary", "Empezar ronda"); b.type = "button"; b.onclick = empezar; w.appendChild(b);
+      } else if (fase === "ver"){
+        w.appendChild(el("p", "nm-info", "Ronda " + (ronda + 1) + " de " + N + ". ¡Memoriza las casillas rojas!"));
+        w.appendChild(tablero("ver"));
+        var barra = el("div", "nm-barra"), prog = el("div", "nm-prog");
+        prog.style.animationDuration = segundos(ronda) + "s"; barra.appendChild(prog); w.appendChild(barra);
+      } else if (fase === "escribir"){
+        w.appendChild(el("p", "nm-info", "Ronda " + (ronda + 1) + " de " + N + ". Marca las casillas que has visto."));
+        w.appendChild(tablero("escribir"));
+        infoSel = el("div", "mem-info", "Marcadas: " + sel.length + " de " + pat.length); w.appendChild(infoSel);
+        var ok = el("button", "primary", "Comprobar"); ok.type = "button"; ok.onclick = comprobar; w.appendChild(ok);
+      } else if (fase === "final" && result === "fail" && ultimo){
+        w.appendChild(tablero("final"));
+        w.appendChild(el("div", "mem-info", "✓ acertada · ● te faltó · ✗ de más"));
+      }
+      msgEl = el("p", "esc-msg " + avisoCls, aviso); msgEl.setAttribute("aria-live", "polite"); w.appendChild(msgEl);
+      if (fase === "final"){
+        if (result === "win") decir("🎉 ¡Has superado todas las rondas! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
+        else decir("Has fallado en la ronda " + (ronda + 1) + ".", "err");
+      }
+    }
+    pintar();
+  };
 })();
