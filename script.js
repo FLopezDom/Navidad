@@ -2,8 +2,8 @@
 var YEAR = 2026;
 var TEST = true; // false al publicar
 var PLAN = [
- ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:4, solution:["pico"]}],
- ["Sopa de letras","Fácil",1,{id:"sopa", size:13, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
+ ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:3, solution:["pico"]}],
+ ["Sopa de letras","Fácil",1,{id:"sopa", size:10, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
  ["Wordle","Fácil",1],
  ["Adivina la canción","Fácil",1],
  ["Adivina el personaje","Fácil",1],
