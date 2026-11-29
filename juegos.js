@@ -31,29 +31,38 @@ var JUEGOS = {};
     if (!base) return Promise.resolve(false);
     if (base in memo) return Promise.resolve(memo[base]);
 
+    function consulta(titulo){
+      var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
+        "&formatversion=2&format=json&origin=*&redirects=1&titles=" + encodeURIComponent(titulo);
+      return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+        .then(function(j){
+          var pg = j.query && j.query.pages && j.query.pages[0];
+          if (!pg || pg.missing || pg.invalid || !pg.revisions || !pg.revisions[0]) return false;
+          var content = pg.revisions[0].slots.main.content;
+          // Si es una redirección, no tiene la plantilla aquí; pero con redirects=1
+          // la API ya nos devuelve la página destino, así que basta con mirar la plantilla.
+          return /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(content);
+        });
+    }
+
+    // Probamos la forma normalizada y, si falla, la forma original (con tilde si la trae)
     var orig = String(w).toLowerCase();
     var candidatos = [base];
     if (orig !== base) candidatos.push(orig);
 
-    function consulta(titulo){
-      var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
-        "&formatversion=2&format=json&origin=*&titles=" + encodeURIComponent(titulo);
-      return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
-        .then(function(j){
-          var pg = j.query && j.query.pages && j.query.pages[0];
-          return !!(pg && !pg.missing && !pg.invalid && pg.revisions && pg.revisions[0] &&
-            /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(pg.revisions[0].slots.main.content));
-        });
+    function intentar(i){
+      if (i >= candidatos.length) return Promise.resolve(false);
+      return consulta(candidatos[i]).then(function(ok){
+        if (ok) return true;
+        return intentar(i + 1);
+      });
     }
 
-    return consulta(candidatos[0]).then(function(ok){
-      if (ok || candidatos.length < 2) return ok;
-      return consulta(candidatos[1]);
-    }).then(function(ok){
-      memo[base] = ok; guardarMemo();
-      return ok;
-    }).catch(function(){ return null; });
-  }
+  return intentar(0).then(function(ok){
+    memo[base] = ok; guardarMemo();
+    return ok;
+  }).catch(function(){ return null; });
+}
 
   /* ===== Sopa de letras ===== */
   JUEGOS.sopa = function(root, cfg, estado, api){
