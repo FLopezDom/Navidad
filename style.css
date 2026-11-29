@@ -1,4 +1,4 @@
-/* Opcional: tipografía navideña de Google Fonts (necesita conexión). Descomenta y cambia --font-title.
+/* Opcional: tipografía navideña de Google Fonts
 @import url("https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap");
 */
 :root{
@@ -18,7 +18,6 @@ body{
   -webkit-tap-highlight-color:transparent;
 }
 
-/* Guirnalda de luces */
 .garland{
   position:sticky; top:0; z-index:5; height:34px;
   padding-top:env(safe-area-inset-top,0px); box-sizing:content-box;
@@ -33,7 +32,6 @@ body{
 }
 @keyframes glow{from{filter:brightness(.8)}to{filter:brightness(1.25)}}
 
-/* Nieve */
 .flake{position:fixed; top:-12px; background:#fff; border-radius:50%; opacity:.8; pointer-events:none; z-index:1; animation:fall linear infinite}
 @keyframes fall{to{transform:translate(var(--dx),108vh)}}
 
@@ -43,11 +41,9 @@ h1{font-size:clamp(2.1rem,7vw,3.4rem); line-height:1.08; margin:6px 0 8px; color
 h2{font-size:1.35rem; margin:0 0 10px}
 .sub{margin:0 0 20px; max-width:60ch; color:#d7e8df}
 
-/* Cabecera: estado y tickets */
 .top{display:flex; gap:12px; flex-wrap:wrap; margin-bottom:28px}
 .status{flex:1 1 260px; background:rgba(0,0,0,.28); border:1px solid rgba(230,180,34,.45); border-radius:12px; padding:14px 16px}
 .status b{display:block; font-family:var(--font-title); font-size:1.3rem; color:var(--gold)}
-/* Contador de tickets flotante */
 .corner{
   position:fixed; right:14px; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); z-index:6;
   background:var(--red); color:#fff; border:2px dashed var(--gold); border-radius:999px;
@@ -57,7 +53,6 @@ h2{font-size:1.35rem; margin:0 0 10px}
 .corner small{display:block; font-size:.7rem; font-weight:400; color:#ffe9b0; line-height:1.1}
 .bal-line{font-weight:700; margin:0 0 8px}
 
-/* Puertas-ticket */
 .grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:12px; margin-bottom:36px}
 .door{
   position:relative; min-height:116px; padding:12px 8px 10px;
@@ -80,21 +75,18 @@ h2{font-size:1.35rem; margin:0 0 10px}
 .door.done{background:var(--red); color:#fff; border-color:#ffe9b0}
 .door.done .num,.door.done .tag{color:#fff}
 
-/* Premios */
 .panel{background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:12px; padding:16px; margin-bottom:22px}
 .prize{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line)}
 .prize:first-child{border-top:0}
 .prize span{color:var(--muted); font-size:.9rem}
 .hist{margin:10px 0 0; padding-left:18px; color:var(--muted); font-size:.92rem}
 
-/* Botones */
 button{font:inherit; cursor:pointer; border-radius:8px; border:1px solid currentColor; background:transparent; color:inherit; padding:10px 14px; touch-action:manipulation}
 .panel button,dialog button{color:var(--ink)}
 button.primary{background:var(--red); border-color:var(--red); color:#fff; font-weight:700}
 button:disabled{opacity:.45; cursor:not-allowed}
 .door:focus-visible,button:focus-visible{outline:3px solid var(--gold); outline-offset:2px}
 
-/* Ventana del minijuego: cabe y hace scroll en móvil */
 dialog{
   border:3px solid var(--gold); border-radius:14px; background:var(--card); color:var(--ink);
   width:min(460px,92vw);
@@ -124,7 +116,7 @@ footer button{color:#d7e8df}
   .door:hover:not(:disabled){transform:none}
 }
 
-/* Juego: De la A a la Z (tamaños fluidos para móvil) */
+/* De la A a la Z */
 .esc{display:flex; flex-direction:column; align-items:center; gap:10px; max-width:100%}
 .esc-ayuda{margin:0 0 4px; text-align:center; font-size:.92rem; color:var(--muted)}
 .esc-et{font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
@@ -149,7 +141,7 @@ footer button{color:#d7e8df}
 .esc-msg.err{color:var(--red)}
 .esc-msg.ok{color:var(--pine); font-weight:700}
 
-/* Juego: sopa de letras */
+/* Sopa de letras */
 .sopa{display:flex; flex-direction:column; align-items:center; gap:10px; max-width:100%}
 .sopa-lista{display:flex; flex-wrap:wrap; gap:6px 10px; justify-content:center; margin-bottom:4px}
 .sopa-pal{
@@ -161,11 +153,11 @@ footer button{color:#d7e8df}
 .sopa-grid{
   display:grid; gap:2px; width:100%; max-width:min(92vw, 420px);
   background:var(--line); padding:2px; border-radius:8px;
-  touch-action:none;              /* impide scroll/zoom mientras se juega */
-  overscroll-behavior:contain;    /* no arrastra el contenedor padre */
+  touch-action:none;
+  overscroll-behavior:contain;
   -webkit-user-select:none; user-select:none;
   -webkit-user-drag:none;
-  -webkit-touch-callout:none;     /* sin menú de "copiar" al mantener pulsado */
+  -webkit-touch-callout:none;
 }
 .sopa-celda{
   aspect-ratio:1/1; padding:0; display:grid; place-items:center;

@@ -1,16 +1,14 @@
-/* ===== Configuración: edita esto para cambiar juegos, dificultad y premios ===== */
+/* ===== Configuración ===== */
 var YEAR = 2026;
-// true: todas las puertas abiertas y botón "Simular acierto". Pon false al publicar de verdad.
-var TEST = true;
-// [nombre, dificultad, tickets que da, configuración del juego]. null = por definir.
+var TEST = true; // false al publicar
 var PLAN = [
  ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:4, solution:["pico"]}],
  ["Sopa de letras","Fácil",1,{id:"sopa", size:13, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
  ["Wordle","Fácil",1],
  ["Adivina la canción","Fácil",1],
  ["Adivina el personaje","Fácil",1],
- ["Memoria de números","Fácil",1,{id:"numeros", length:4, showMs:1600}],
- ["Memoria de parejas","Fácil",1,{id:"memoria", pairs:["🎄","🎁","⭐","🔔","❄️","🕯️"]}],
+ ["Memoria de números","Fácil",1],
+ ["Memoria de parejas","Fácil",1],
  ["Crucigrama","Medio",1],
  ["Autodefinido","Medio",1],
  ["De la A a la Z","Medio",1],
@@ -19,26 +17,20 @@ var PLAN = [
  ["Memoria de números","Medio",1],
  ["Sopa de letras","Difícil",1],
  ["Crucigrama","Difícil",1],
- ["Memoria de trazos","Difícil",1],
- // Día 2 de ejemplo con el minijuego "trivia" (ver juegos.js). Cámbialo o bórralo.
- ["Trivia de ejemplo","Fácil",1,{id:"trivia",
-   q:"¿En qué mes se celebra la Navidad?",
-   options:["Diciembre","Julio","Marzo"],
-   answer:0}]
+ ["Memoria de trazos","Difícil",1]
 ];
-while (PLAN.length < 24) PLAN.push([null, null, 1]); // rellena hasta 24
+while (PLAN.length < 24) PLAN.push([null, null, 1]);
 var PRIZES = [
  {id:"p1", name:"Premio pequeño", cost:3},
  {id:"p2", name:"Premio mediano", cost:6},
  {id:"p3", name:"Premio grande", cost:10},
  {id:"p4", name:"Premio final", cost:20}
 ];
-/* ================================================================================ */
+/* ========================= */
 
 var KEY = "adviento" + YEAR;
 var S = {done:{}, progress:{}, spent:0, redeemed:[]};
 
-/* Lectura defensiva: si el localStorage tiene basura, se ignora y se empieza limpio */
 function load(){
   try {
     var raw = localStorage.getItem(KEY);
@@ -50,12 +42,11 @@ function load(){
       S.spent = Number(d.spent) || 0;
       S.redeemed = Array.isArray(d.redeemed) ? d.redeemed : [];
     }
-  } catch(e) { /* estado corrupto: se empieza limpio */ }
+  } catch(e) {}
 }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} }
 function $(id){ return document.getElementById(id); }
 
-/* Si algo falla, se muestra en la caja de estado en vez de dejar la página en blanco */
 function showError(msg){
   var st = $("status");
   if (st) st.innerHTML = "<b>Se ha producido un error</b><span style='white-space:pre-wrap'>" + String(msg) + "</span>";
@@ -66,7 +57,7 @@ function todayN(){
   var now = new Date();
   var t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   var start = new Date(YEAR, 11, 1);
-  return Math.round((t0 - start) / 864e5) + 1; // < 1: aún no empieza
+  return Math.round((t0 - start) / 864e5) + 1;
 }
 function revealed(d){ return d <= todayN(); }
 function isOpen(d){ return TEST || revealed(d); }
