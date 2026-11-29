@@ -1,9 +1,7 @@
 var JUEGOS = {};
 
 (function(){
-  /* Sin lista local: todas las palabras se validan contra el diccionario en línea. */
   var SEMILLA = [];
-
   var memo = {};
   try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
   function guardarMemo(){ try { localStorage.setItem("dicCache", JSON.stringify(memo)); } catch(e) {} }
@@ -31,12 +29,7 @@ var JUEGOS = {};
     return e;
   }
 
-  /* ===== Sopa de letras =====
-     cfg: {
-       size: 13,
-       target: ["NAVIDAD","REGALO","HOGAR","AMOR"],   // visibles
-       hidden: "FELICIDAD"                            // oculta, cuenta para ganar
-     } */
+  /* ===== Sopa de letras ===== */
   JUEGOS.sopa = function(root, cfg, estado, api){
     var size = cfg.size || 13;
     var target = (cfg.target || []).map(function(w){ return w.toUpperCase(); });
@@ -111,14 +104,12 @@ var JUEGOS = {};
     function pintar(){
       root.innerHTML = "";
       var wrap = el("div", "sopa"); root.appendChild(wrap);
-
       wrap.appendChild(el("p", "esc-ayuda",
         "Encuentra las palabras de la lista. Toca la primera y la última letra de cada palabra. Hay una palabra escondida que también cuenta…"));
 
       var lista = el("div", "sopa-lista");
       target.forEach(function(w){
-        var s = el("span", "sopa-pal" + (encontradas.indexOf(w) >= 0 ? " hecha" : ""), w);
-        lista.appendChild(s);
+        lista.appendChild(el("span", "sopa-pal" + (encontradas.indexOf(w) >= 0 ? " hecha" : ""), w));
       });
       if (hidden && encontradas.indexOf(hidden) >= 0){
         lista.appendChild(el("span", "sopa-pal hecha oculta", hidden));
@@ -139,7 +130,6 @@ var JUEGOS = {};
       wrap.appendChild(tab);
 
       var msg = el("p", "esc-msg", ""); wrap.appendChild(msg);
-
       if (won){
         msg.textContent = "🎉 ¡Sopa completada! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets.") + ".";
         msg.className = "esc-msg ok";
@@ -154,20 +144,14 @@ var JUEGOS = {};
         });
       });
 
-      var inicio = null;
-      var ultimoToque = null;
-      var arrastrando = false;
+      var inicio = null, ultimoToque = null, arrastrando = false;
 
-      function limpiarSeleccion(){
-        celdas.forEach(function(b){ b.classList.remove("sel"); });
-      }
+      function limpiarSeleccion(){ celdas.forEach(function(b){ b.classList.remove("sel"); }); }
       function celdaEn(x, y){
         var e = document.elementFromPoint(x, y);
         return e && e.closest ? e.closest(".sopa-celda") : null;
       }
-      function rcDe(b){
-        return [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)];
-      }
+      function rcDe(b){ return [parseInt(b.dataset.r, 10), parseInt(b.dataset.c, 10)]; }
       function marcarTrazo(a, b){
         limpiarSeleccion();
         if (!(a[0] === b[0] || a[1] === b[1] || Math.abs(b[0] - a[0]) === Math.abs(b[1] - a[1]))) return;
@@ -193,33 +177,25 @@ var JUEGOS = {};
         return false;
       }
 
-      /* Toque simple: primera letra y luego última letra */
       tab.addEventListener("click", function(e){
         if (won) return;
         var b = e.target.closest(".sopa-celda"); if (!b) return;
         var rc = rcDe(b);
         if (!ultimoToque){
-          ultimoToque = rc;
-          limpiarSeleccion(); b.classList.add("sel");
-          return;
+          ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel"); return;
         }
         if (!intentar(ultimoToque, rc)){
-          ultimoToque = rc;
-          limpiarSeleccion(); b.classList.add("sel");
+          ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel");
         } else {
           ultimoToque = null;
         }
       });
 
-      /* Arrastre con puntero */
       tab.addEventListener("pointerdown", function(e){
         if (won) return;
         var b = e.target.closest(".sopa-celda"); if (!b) return;
-        arrastrando = true;
-        ultimoToque = null;
-        inicio = rcDe(b);
-        limpiarSeleccion();
-        b.classList.add("sel");
+        arrastrando = true; ultimoToque = null; inicio = rcDe(b);
+        limpiarSeleccion(); b.classList.add("sel");
         if (tab.setPointerCapture){ try { tab.setPointerCapture(e.pointerId); } catch(err){} }
       });
       tab.addEventListener("pointermove", function(e){
@@ -231,11 +207,8 @@ var JUEGOS = {};
         if (!arrastrando || !inicio || won) { arrastrando = false; return; }
         arrastrando = false;
         var b = celdaEn(e.clientX, e.clientY);
-        if (b){
-          if (intentar(inicio, rcDe(b))) return;
-        }
-        limpiarSeleccion();
-        inicio = null;
+        if (b && intentar(inicio, rcDe(b))) return;
+        limpiarSeleccion(); inicio = null;
       });
       tab.addEventListener("pointercancel", function(){
         arrastrando = false; inicio = null; limpiarSeleccion();
