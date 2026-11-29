@@ -458,4 +458,137 @@ var JUEGOS = {};
     }
     pintar();
   };
+
+  /* ===== Adivina la canción ===== */
+  function claveTexto(s){
+    return String(s == null ? "" : s).toLowerCase()
+      .replace(/ñ/g, "\u0001").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\u0001/g, "ñ")
+      .replace(/[^a-z0-9ñ]+/g, " ").trim();
+  }
+  function lev(a, b){
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++){
+      cur = [i];
+      for (j = 1; j <= b.length; j++)
+        cur[j] = Math.min(prev[j] + 1, cur[j-1] + 1, prev[j-1] + (a[i-1] === b[j-1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length];
+  }
+  /* Acepta: la respuesta exacta, una frase que la contenga, o con una errata pequeña. */
+  function coincide(guess, respuestas){
+    var g = claveTexto(guess);
+    if (!g) return false;
+    for (var i = 0; i < respuestas.length; i++){
+      var r = respuestas[i];
+      if (!r) continue;
+      if (g === r) return true;
+      if (r.length >= 4 && (" " + g + " ").indexOf(" " + r + " ") >= 0) return true;
+      var tol = r.length >= 12 ? 2 : (r.length >= 6 ? 1 : 0);
+      if (tol && lev(g, r) <= tol) return true;
+    }
+    return false;
+  }
+
+  JUEGOS.cancion = function(root, cfg, estado, api){
+    var max = cfg.maxTries > 0 ? cfg.maxTries : Infinity; // intentos ilimitados (pon maxTries:N para limitarlos)
+    var respuestas = (cfg.answers || []).map(claveTexto);
+    var hints = cfg.hints || [];
+    var guesses = (estado && estado.guesses) ? estado.guesses.slice() : [];
+    var result = (estado && estado.result) || "";
+    var msg = "", msgCls = "", msgEl = null, playBtn = null, barEl = null, segEl = null;
+
+    var a = document.createElement("audio");
+    a.preload = "metadata"; a.src = cfg.audio;
+    var dlg = root.closest ? root.closest("dialog") : null;
+    if (dlg) dlg.addEventListener("close", function(){ a.pause(); }, {once: true});
+
+    function fallos(){ return result === "win" ? guesses.length - 1 : guesses.length; }
+    function limite(){
+      if (result || !cfg.segments || !cfg.segments.length) return Infinity;
+      return cfg.segments[Math.min(fallos(), cfg.segments.length - 1)];
+    }
+    function total(){ var l = limite(); return isFinite(l) ? l : (a.duration || 0); }
+    function decir(t, c){ msg = t; msgCls = c || ""; if (msgEl){ msgEl.textContent = t; msgEl.className = "esc-msg " + msgCls; } }
+    function icono(){ if (playBtn) playBtn.textContent = a.paused ? "▶" : "⏸"; }
+    function progreso(){
+      var t = total();
+      if (barEl) barEl.style.width = (t ? Math.min(100, a.currentTime / t * 100) : 0) + "%";
+      if (segEl) segEl.textContent = t ? Math.round(t) + " s" : "";
+    }
+    a.addEventListener("timeupdate", function(){
+      if (a.currentTime >= limite()){ a.pause(); a.currentTime = 0; }
+      progreso(); icono();
+    });
+    a.addEventListener("loadedmetadata", progreso);
+    a.addEventListener("pause", icono);
+    a.addEventListener("play", icono);
+    a.addEventListener("ended", function(){ a.currentTime = 0; progreso(); icono(); });
+    a.addEventListener("error", function(){
+      decir("No se ha podido cargar el audio (" + cfg.audio + "). Comprueba que el archivo está subido con ese nombre.", "err");
+    });
+
+    function alternar(){
+      if (a.paused){ if (a.currentTime >= limite()) a.currentTime = 0; var p = a.play(); if (p && p.catch) p.catch(function(){ decir("Tu navegador no ha podido reproducir el audio.", "err"); }); }
+      else a.pause();
+    }
+
+    function responder(g){
+      var k = claveTexto(g);
+      for (var i = 0; i < guesses.length; i++) if (claveTexto(guesses[i]) === k){ decir("Esa respuesta ya la has probado.", "err"); return; }
+      a.pause(); a.currentTime = 0;
+      guesses.push(g);
+      var st = {guesses: guesses.slice()};
+      if (coincide(g, respuestas)) st.result = "win";
+      else if (guesses.length >= max) st.result = "fail";
+      result = st.result || "";
+      msg = result ? "" : "No es esa. ¡Sigue intentándolo!"; msgCls = result ? "" : "err";
+      api.save(st);
+      pintar();
+    }
+
+    function pintar(){
+      root.innerHTML = "";
+      var w = el("div", "mus"); root.appendChild(w);
+      w.appendChild(el("p", "esc-ayuda", "Escucha el fragmento y adivina la canción. " + (isFinite(max) ? "Tienes " + max + " intentos." : "Puedes intentarlo todas las veces que quieras.") +
+        (cfg.segments && !result ? " Cada fallo alarga el fragmento." : "")));
+
+      var pl = el("div", "mus-player"); w.appendChild(pl);
+      playBtn = el("button", "mus-play"); playBtn.type = "button"; playBtn.setAttribute("aria-label", "Reproducir o pausar");
+      playBtn.onclick = alternar; pl.appendChild(playBtn);
+      var barra = el("div", "mus-barra"); barEl = el("div", "mus-prog"); barra.appendChild(barEl); pl.appendChild(barra);
+      segEl = el("span", "mus-seg"); pl.appendChild(segEl);
+      icono(); progreso();
+
+      var filas = isFinite(max) ? max : guesses.length;
+      for (var i = 0; i < filas; i++){
+        var txt = guesses[i], bien = (result === "win" && i === guesses.length - 1);
+        var f = el("div", "mus-intento" + (txt == null ? " vacio" : bien ? " bien" : " mal"));
+        f.appendChild(el("span", "", txt == null ? "Intento " + (i + 1) : txt));
+        if (txt != null) f.appendChild(el("span", "", bien ? "✓" : "✗"));
+        w.appendChild(f);
+      }
+
+      var nPistas = result ? hints.length : Math.min(hints.length, fallos());
+      for (var h = 0; h < nPistas; h++) w.appendChild(el("p", "mus-pista", "Pista " + (h + 1) + ": " + hints[h]));
+
+      msgEl = el("p", "esc-msg " + msgCls, msg); msgEl.setAttribute("aria-live", "polite"); w.appendChild(msgEl);
+      var sol = (cfg.answers && cfg.answers[0] ? "“" + cfg.answers[0] + "”" : "") + (cfg.artist ? " — " + cfg.artist : "");
+      if (result === "win") decir("🎉 ¡Correcto! Era " + sol + ". Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
+      else if (result === "fail") decir("Se acabaron los intentos. Era " + sol + ".", "err");
+      else {
+        var form = el("div", "mus-form"); w.appendChild(form);
+        var inp = document.createElement("input");
+        inp.type = "text"; inp.className = "mus-input"; inp.autocomplete = "off"; inp.spellcheck = false;
+        inp.placeholder = "Título de la canción"; inp.setAttribute("aria-label", "Tu respuesta");
+        form.appendChild(inp);
+        var b = el("button", "primary", "Probar"); b.type = "button"; form.appendChild(b);
+        function enviar(){ var g = inp.value.trim(); if (!g){ decir("Escribe tu respuesta.", "err"); return; } responder(g); }
+        b.onclick = enviar;
+        inp.addEventListener("keydown", function(e){ if (e.key === "Enter") enviar(); });
+      }
+    }
+    pintar();
+  };
 })();

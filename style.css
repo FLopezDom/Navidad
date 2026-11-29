@@ -195,3 +195,19 @@ footer button{color:#d7e8df}
   letter-spacing:.15em; width:min(60vw,220px); padding:10px;
   border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink);
 }
+
+/* Juego: Adivina la canción */
+.mus{display:flex; flex-direction:column; align-items:center; gap:10px; width:100%; max-width:100%}
+.mus-player{display:flex; align-items:center; gap:10px; width:100%}
+.mus-play{flex:none; width:54px; height:54px; padding:0; border-radius:50%; background:var(--red); border-color:var(--red); color:#fff; font-size:1.3rem; line-height:1}
+.mus-barra{flex:1; height:10px; background:var(--line); border-radius:6px; overflow:hidden}
+.mus-prog{height:100%; width:0; background:var(--red)}
+.mus-seg{min-width:3em; text-align:right; font-size:.8rem; color:var(--muted)}
+.mus-intento{display:flex; justify-content:space-between; gap:8px; width:100%; padding:9px 12px; border:2px solid var(--line); border-radius:8px; font-size:.95rem}
+.mus-intento.vacio{border-style:dashed; color:var(--muted)}
+.mus-intento.mal{border-color:var(--red); color:var(--red)}
+.mus-intento.bien{border-color:var(--pine); color:var(--pine); font-weight:700; background:color-mix(in srgb,var(--pine) 12%,var(--card))}
+.mus-pista{width:100%; margin:0; padding:9px 12px; border-radius:8px; font-size:.92rem; background:color-mix(in srgb,var(--gold) 22%,var(--card)); border:1px solid var(--gold)}
+.mus-form{display:flex; gap:8px; width:100%}
+.mus-input{flex:1; min-width:0; font:1rem var(--font-body); padding:10px; border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink)}
+.mus-input:focus{outline:2px solid var(--gold); outline-offset:2px}
