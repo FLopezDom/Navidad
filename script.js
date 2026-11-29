@@ -5,7 +5,7 @@ var PLAN = [
  ["Word Ladder","Fácil",1,{id:"escalera", from:"pico", to:"beso", tries:3, solution:["pico"]}],
  ["Sopa de letras","Fácil",1,{id:"sopa", size:10, target:["NAVIDAD","REGALO","HOGAR","AMOR"], hidden:"FELICIDAD"}],
  ["Wordle","Fácil",1,{id:"wordle", word:"TURRON", tries:5, showHint:false}],
- ["Adivina la canción","Fácil",1,{id:"cancion", audio:"Audio/Cancion1.mp3", answers:["WHEN I WAS YOUR MAN"], artist:"", tries:3, hints:[""]}],
+ ["Adivina la canción","Fácil",1,{id:"cancion", audio:"Audio/Cancion1.mp3", answers:["WHEN I WAS YOUR MAN"]}],
  ["Adivina el personaje","Fácil",1],
  ["Memoria de números","Fácil",1],
  ["Memoria de parejas","Fácil",1],
