@@ -8,33 +8,61 @@ var JUEGOS = {};
     return e;
   }
 
+  /* Pasa a mayúsculas, quita tildes/diéresis y deja la Ñ. */
+  function normaliza(w){
+    return String(w == null ? "" : w)
+      .toUpperCase()
+      .replace(/[ÁÀÄÂ]/g, "A")
+      .replace(/[ÉÈËÊ]/g, "E")
+      .replace(/[ÍÌÏÎ]/g, "I")
+      .replace(/[ÓÒÖÔ]/g, "O")
+      .replace(/[ÚÙÜÛ]/g, "U")
+      .replace(/[^A-ZÑ]/g, "");
+  }
+
   var memo = {};
   try { memo = JSON.parse(localStorage.getItem("dicCache") || "{}"); } catch(e) {}
   function guardarMemo(){ try { localStorage.setItem("dicCache", JSON.stringify(memo)); } catch(e) {} }
 
+  /* Devuelve una promesa: true = existe, false = no existe, null = no se pudo comprobar.
+     Prueba primero con la forma normalizada (sin tildes) y luego con la original en minúsculas. */
   function esPalabra(w){
-    if (w in memo) return Promise.resolve(memo[w]);
-    var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
-      "&formatversion=2&format=json&origin=*&titles=" + encodeURIComponent(w);
-    return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
-      .then(function(j){
-        var pg = j.query && j.query.pages && j.query.pages[0];
-        var ok = !!(pg && !pg.missing && !pg.invalid && pg.revisions && pg.revisions[0] &&
-          /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(pg.revisions[0].slots.main.content));
-        memo[w] = ok; guardarMemo();
-        return ok;
-      })
-      .catch(function(){ return null; });
+    var base = normaliza(w).toLowerCase();
+    if (!base) return Promise.resolve(false);
+    if (base in memo) return Promise.resolve(memo[base]);
+
+    var orig = String(w).toLowerCase();
+    var candidatos = [base];
+    if (orig !== base) candidatos.push(orig);
+
+    function consulta(titulo){
+      var url = "https://es.wiktionary.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main" +
+        "&formatversion=2&format=json&origin=*&titles=" + encodeURIComponent(titulo);
+      return fetch(url).then(function(r){ if (!r.ok) throw new Error("http"); return r.json(); })
+        .then(function(j){
+          var pg = j.query && j.query.pages && j.query.pages[0];
+          return !!(pg && !pg.missing && !pg.invalid && pg.revisions && pg.revisions[0] &&
+            /\{\{\s*lengua\s*\|\s*es\s*\}\}/i.test(pg.revisions[0].slots.main.content));
+        });
+    }
+
+    return consulta(candidatos[0]).then(function(ok){
+      if (ok || candidatos.length < 2) return ok;
+      return consulta(candidatos[1]);
+    }).then(function(ok){
+      memo[base] = ok; guardarMemo();
+      return ok;
+    }).catch(function(){ return null; });
   }
 
   /* ===== Sopa de letras ===== */
   JUEGOS.sopa = function(root, cfg, estado, api){
     var size = cfg.size || 13;
-    var target = (cfg.target || []).map(function(w){ return w.toUpperCase(); });
-    var hidden = (cfg.hidden || "").toUpperCase();
+    var target = (cfg.target || []).map(normaliza);
+    var hidden = normaliza(cfg.hidden || "");
     var todas = target.concat(hidden ? [hidden] : []);
     var won = !!(estado && estado.result === "win");
-    var encontradas = (estado && estado.found) ? estado.found.slice() : [];
+    var encontradas = (estado && estado.found) ? estado.found.map(normaliza) : [];
 
     function shuffle(a){
       for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
@@ -208,10 +236,125 @@ var JUEGOS = {};
     pintar();
   };
 
+  /* ===== Wordle ===== */
+  JUEGOS.wordle = function(root, cfg, estado, api){
+    var target = normaliza(cfg.word);
+    var n = target.length;
+    var max = cfg.tries || 6;
+    var won = !!(estado && estado.result === "win");
+    var rows = (estado && estado.rows) ? estado.rows.map(normaliza) : [];
+    var result = (estado && estado.result) || "";
+    var msg = "", msgCls = "", msgEl = null, busy = false;
+
+    function decir(t, c){
+      msg = t; msgCls = c || "";
+      if (msgEl){ msgEl.textContent = t; msgEl.className = "esc-msg " + msgCls; }
+    }
+
+    function evaluar(intento){
+      var res = [];
+      var resto = target.split("");
+      for (var i = 0; i < n; i++) res[i] = "mal";
+      for (var i = 0; i < n; i++){
+        if (intento[i] === target[i]){ res[i] = "ok"; resto[i] = null; }
+      }
+      for (var i = 0; i < n; i++){
+        if (res[i] === "ok") continue;
+        var idx = resto.indexOf(intento[i]);
+        if (idx >= 0){ res[i] = "cerca"; resto[idx] = null; }
+      }
+      return res;
+    }
+
+    function filaHTML(word, colores, activa){
+      var f = el("div", "wordle-fila" + (activa ? " activa" : ""));
+      for (var i = 0; i < n; i++){
+        var c = word ? word[i] : "";
+        var cls = "wordle-celda";
+        if (colores && colores[i]) cls += " " + colores[i];
+        f.appendChild(el("div", cls, c));
+      }
+      return f;
+    }
+
+    function pintar(){
+      root.innerHTML = ""; busy = false;
+      var wrap = el("div", "wordle"); root.appendChild(wrap);
+
+      wrap.appendChild(el("p", "esc-ayuda",
+        "Adivina la palabra de " + n + " letras. Tienes " + max + " intentos. Verde = letra y posición correctas; amarillo = la letra está en otra posición; gris = no está. Las tildes no cuentan."));
+
+      if (cfg.showHint !== false){
+        wrap.appendChild(el("p", "wordle-pista", "Pista: empieza por “" + target[0] + "” y termina en “" + target[n-1] + "”."));
+      }
+
+      var tablero = el("div", "wordle-tablero"); wrap.appendChild(tablero);
+      for (var r = 0; r < max; r++){
+        var w = rows[r] || "";
+        var col = rows[r] ? evaluar(rows[r]) : null;
+        tablero.appendChild(filaHTML(w, col, !result && r === rows.length));
+      }
+
+      msgEl = el("p", "esc-msg " + msgCls, msg); wrap.appendChild(msgEl);
+
+      if (result === "win"){
+        decir("🎉 ¡Acertaste! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
+      } else if (result === "fail"){
+        decir("Se acabaron los intentos. La palabra era “" + target + "”.", "err");
+      } else {
+        var form = el("div", "wordle-form"); wrap.appendChild(form);
+        var inp = document.createElement("input");
+        inp.type = "text";
+        inp.maxLength = n + 2;
+        inp.autocomplete = "off";
+        inp.spellcheck = false;
+        inp.setAttribute("autocapitalize", "characters");
+        inp.setAttribute("aria-label", "Escribe tu intento");
+        inp.className = "wordle-input";
+        form.appendChild(inp);
+
+        var b = el("button", "primary", "Probar"); b.type = "button";
+        form.appendChild(b);
+
+        function enviar(){
+          if (busy) return;
+          var w = normaliza(inp.value);
+          if (w.length !== n){ decir("La palabra debe tener " + n + " letras (sin contar tildes).", "err"); return; }
+          if (rows.indexOf(w) >= 0){ decir("Ya has probado esa palabra.", "err"); return; }
+          busy = true; decir("Comprobando…", "");
+          esPalabra(w).then(function(ok){
+            busy = false;
+            if (ok === null){ decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
+            if (!ok){ decir("“" + w + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
+            rows.push(w);
+            var st = {rows: rows.slice()};
+            if (w === target) st.result = "win";
+            else if (rows.length >= max) st.result = "fail";
+            result = st.result || "";
+            msg = ""; msgCls = "";
+            api.save(st);
+            pintar();
+          });
+        }
+
+        b.onclick = enviar;
+        inp.addEventListener("keydown", function(e){ if (e.key === "Enter") enviar(); });
+        inp.addEventListener("input", function(){
+          inp.value = normaliza(inp.value);
+        });
+        inp.focus();
+      }
+    }
+
+    pintar();
+  };
+
   /* ===== De la A a la Z ===== */
   JUEGOS.escalera = function(root, cfg, estado, api){
-    var from = cfg.from, to = cfg.to, max = cfg.tries, n = from.length;
-    var rows = (estado && estado.rows) ? estado.rows.slice() : [];
+    var from = normaliza(cfg.from).toLowerCase();
+    var to = normaliza(cfg.to).toLowerCase();
+    var max = cfg.tries, n = from.length;
+    var rows = (estado && estado.rows) ? estado.rows.map(normaliza).map(function(w){ return w.toLowerCase(); }) : [];
     var result = (estado && estado.result) || "";
     var msg = "", msgCls = "", msgEl = null, busy = false, inputs = [];
 
@@ -222,7 +365,7 @@ var JUEGOS = {};
       for (var i = 0; i < word.length; i++) d.appendChild(el("div", "tile " + (cls || ""), word[i].toUpperCase()));
       return d;
     }
-    function leer(){ return inputs.map(function(i){ return i.value.toLowerCase(); }).join(""); }
+    function leer(){ return inputs.map(function(i){ return normaliza(i.value).toLowerCase(); }).join(""); }
 
     function enviar(){
       if (busy) return;
@@ -284,7 +427,7 @@ var JUEGOS = {};
         var fila = el("div", "row"); fila.appendChild(b); w.appendChild(fila);
         inputs.forEach(function(inp, i){
           inp.addEventListener("input", function(){
-            var v = inp.value.toLowerCase().replace(/[^a-zñ]/g, "");
+            var v = normaliza(inp.value).toLowerCase();
             inp.value = v.slice(-1).toUpperCase();
             if (inp.value && i < inputs.length - 1) inputs[i + 1].focus();
           });
@@ -301,126 +444,4 @@ var JUEGOS = {};
     }
     pintar();
   };
-
-  /* ===== Wordle =====
-   cfg: {
-     word: "NAVIDAD",          // palabra objetivo (se pasa a mayúsculas)
-     tries: 6,                 // intentos máximos
-     showHint: true            // muestra una pista de longitud al empezar
-   } */
-JUEGOS.wordle = function(root, cfg, estado, api){
-  var target = (cfg.word || "").toUpperCase();
-  var n = target.length;
-  var max = cfg.tries || 6;
-  var won = !!(estado && estado.result === "win");
-  var rows = (estado && estado.rows) ? estado.rows.slice() : [];
-  var result = (estado && estado.result) || "";
-  var msg = "", msgCls = "", msgEl = null, busy = false;
-
-  function decir(t, c){
-    msg = t; msgCls = c || "";
-    if (msgEl){ msgEl.textContent = t; msgEl.className = "esc-msg " + msgCls; }
-  }
-
-  /* Colores de una fila respecto a la palabra objetivo.
-     Devuelve un array de "ok" | "cerca" | "mal". */
-  function evaluar(intento){
-    var res = [];
-    var resto = target.split("");
-    for (var i = 0; i < n; i++) res[i] = "mal";
-    // Verdes primero
-    for (var i = 0; i < n; i++){
-      if (intento[i] === target[i]){ res[i] = "ok"; resto[i] = null; }
-    }
-    // Amarillos: la letra está pero en otra posición, respetando repeticiones
-    for (var i = 0; i < n; i++){
-      if (res[i] === "ok") continue;
-      var idx = resto.indexOf(intento[i]);
-      if (idx >= 0){ res[i] = "cerca"; resto[idx] = null; }
-    }
-    return res;
-  }
-
-  function filaHTML(word, colores, activa){
-    var f = el("div", "wordle-fila" + (activa ? " activa" : ""));
-    for (var i = 0; i < n; i++){
-      var c = word ? word[i] : "";
-      var cls = "wordle-celda";
-      if (colores && colores[i]) cls += " " + colores[i];
-      f.appendChild(el("div", cls, c));
-    }
-    return f;
-  }
-
-  function pintar(){
-    root.innerHTML = ""; busy = false;
-    var wrap = el("div", "wordle"); root.appendChild(wrap);
-
-    wrap.appendChild(el("p", "esc-ayuda",
-      "Adivina la palabra de " + n + " letras. Tienes " + max + " intentos. Verde = letra y posición correctas; amarillo = la letra está en otra posición; gris = no está."));
-
-    if (cfg.showHint !== false){
-      wrap.appendChild(el("p", "wordle-pista", "Pista: empieza por “" + target[0] + "” y termina en “" + target[n-1] + "”."));
-    }
-
-    var tablero = el("div", "wordle-tablero"); wrap.appendChild(tablero);
-    for (var r = 0; r < max; r++){
-      var w = rows[r] || "";
-      var col = rows[r] ? evaluar(rows[r]) : null;
-      tablero.appendChild(filaHTML(w, col, !result && r === rows.length));
-    }
-
-    msgEl = el("p", "esc-msg " + msgCls, msg); wrap.appendChild(msgEl);
-
-    if (result === "win"){
-      decir("🎉 ¡Acertaste! Has ganado " + api.tickets + (api.tickets === 1 ? " ticket." : " tickets."), "ok");
-    } else if (result === "fail"){
-      decir("Se acabaron los intentos. La palabra era “" + target + "”.", "err");
-    } else {
-      var form = el("div", "wordle-form"); wrap.appendChild(form);
-      var inp = document.createElement("input");
-      inp.type = "text";
-      inp.maxLength = n;
-      inp.autocomplete = "off";
-      inp.spellcheck = false;
-      inp.setAttribute("autocapitalize", "characters");
-      inp.setAttribute("aria-label", "Escribe tu intento");
-      inp.className = "wordle-input";
-      form.appendChild(inp);
-
-      var b = el("button", "primary", "Probar"); b.type = "button";
-      form.appendChild(b);
-
-      function enviar(){
-        if (busy) return;
-        var w = inp.value.toUpperCase().replace(/[^A-ZÑ]/g, "");
-        if (w.length !== n){ decir("La palabra debe tener " + n + " letras.", "err"); return; }
-        if (rows.indexOf(w) >= 0){ decir("Ya has probado esa palabra.", "err"); return; }
-        busy = true; decir("Comprobando…", "");
-        esPalabra(w.toLowerCase()).then(function(ok){
-          busy = false;
-          if (ok === null){ decir("No he podido comprobar la palabra. Revisa la conexión e inténtalo otra vez.", "err"); return; }
-          if (!ok){ decir("“" + w + "” no aparece como palabra en español. No cuenta como intento.", "err"); return; }
-          rows.push(w);
-          var st = {rows: rows.slice()};
-          if (w === target) st.result = "win";
-          else if (rows.length >= max) st.result = "fail";
-          result = st.result || "";
-          msg = ""; msgCls = "";
-          api.save(st);
-          pintar();
-        });
-      }
-
-      b.onclick = enviar;
-      inp.addEventListener("keydown", function(e){ if (e.key === "Enter") enviar(); });
-      inp.addEventListener("input", function(){
-        inp.value = inp.value.toUpperCase().replace(/[^A-ZÑ]/g, "");
-      });
-      inp.focus();
-    }
-  }
-
-  pintar();
-};
 })();
