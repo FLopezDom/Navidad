@@ -161,13 +161,20 @@ footer button{color:#d7e8df}
 .sopa-grid{
   display:grid; gap:2px; width:100%; max-width:min(92vw, 420px);
   background:var(--line); padding:2px; border-radius:8px;
-  touch-action:none; -webkit-user-select:none; user-select:none;
+  touch-action:none;              /* impide scroll/zoom mientras se juega */
+  overscroll-behavior:contain;    /* no arrastra el contenedor padre */
+  -webkit-user-select:none; user-select:none;
+  -webkit-user-drag:none;
+  -webkit-touch-callout:none;     /* sin menú de "copiar" al mantener pulsado */
 }
 .sopa-celda{
   aspect-ratio:1/1; padding:0; display:grid; place-items:center;
   font:700 clamp(.7rem,2.6vw,.95rem) var(--font-body);
   background:var(--card); color:var(--ink); border:0; border-radius:4px;
   touch-action:none;
+  -webkit-user-select:none; user-select:none;
+  -webkit-user-drag:none;
+  -webkit-touch-callout:none;
 }
 .sopa-celda.sel{background:var(--gold); color:var(--ink)}
 .sopa-celda.hecha{background:color-mix(in srgb,var(--pine) 18%,var(--card)); color:var(--red)}
