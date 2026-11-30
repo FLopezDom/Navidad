@@ -27,16 +27,23 @@
 <button class="corner" id="corner" type="button" aria-label="Ver tickets y canjear premios"></button>
 
 <dialog id="dlg">
-  <p class="big" id="dNum"></p>
-  <h2 id="dTitle"></h2>
+  <div class="dh">
+    <p class="big" id="dNum"></p>
+    <h2 id="dTitle"></h2>
+    <button class="dx" id="dX" type="button" aria-label="Cerrar">✕</button>
+  </div>
   <div id="dBody"></div>
   <div class="row"><button id="dClose" type="button">Cerrar</button></div>
 </dialog>
 
 <dialog id="pdlg">
-  <h2>Canjear premios</h2>
+  <div class="dh">
+    <h2>Canjear premios</h2>
+    <button class="dx" id="pX" type="button" aria-label="Cerrar">✕</button>
+  </div>
   <p class="bal-line" id="pBal"></p>
   <div id="prizes"></div>
+  <h3 class="hist-t" id="histT">Historial</h3>
   <ul class="hist" id="hist"></ul>
   <div class="row"><button id="pClose" type="button">Cerrar</button></div>
 </dialog>
