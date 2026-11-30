@@ -217,4 +217,78 @@ footer button{color:#d7e8df}
 .ah-fallos{margin-top:-6px; font-size:.8rem; color:var(--muted)}
 .ah-palabra{display:flex; flex-wrap:wrap; justify-content:center; gap:12px 22px}
 .ah-grupo{display:flex; flex-wrap:nowrap; gap:4px}
-.ah-letra{width:clamp(24px,7.5vw,34px); height:clamp(32px,9vw,42px); display:grid; place-items:center; font:700 clamp(1.1rem,4.5vw,1.5
+.ah-letra{width:clamp(24px,7.5vw,34px); height:clamp(32px,9vw,42px); display:grid; place-items:center; font:700 clamp(1.1rem,4.5vw,1.5rem) var(--font-title); color:var(--ink); border-bottom:4px solid var(--ink)}
+.ah-letra.rev{color:var(--red); border-bottom-color:var(--red)}
+.ah-signo{align-self:center; font:700 1.3rem var(--font-title); color:var(--ink)}
+.ah-teclado{display:flex; flex-wrap:wrap; justify-content:center; gap:6px; max-width:400px}
+.ah-tecla{width:clamp(34px,10.5vw,42px); height:clamp(38px,11vw,44px); padding:0; font:700 1rem var(--font-body); border-radius:8px; background:var(--card); border:2px solid var(--line)}
+.ah-tecla.ok{background:#2e8b57; border-color:#2e8b57; color:#fff; opacity:1}
+.ah-tecla.mal{background:#6b5d52; border-color:#6b5d52; color:#fff; opacity:1}
+
+
+/* Juego: Memoria de parejas */
+.mem{display:flex; flex-direction:column; align-items:center; gap:12px; width:100%; max-width:100%}
+.mem-info{font-size:.85rem; color:var(--muted)}
+.mem-grid{display:grid; grid-template-columns:repeat(var(--cols,4),1fr); gap:8px; width:100%; max-width:calc(var(--cols,4) * 84px); perspective:700px}
+.mem-carta{position:relative; aspect-ratio:1/1; padding:0; border:0; background:none; cursor:pointer; touch-action:manipulation}
+.mem-in{position:absolute; inset:0; display:block; transform-style:preserve-3d; transition:transform .35s}
+.mem-carta.up .mem-in{transform:rotateY(180deg)}
+.mem-dorso,.mem-cara{position:absolute; inset:0; display:grid; place-items:center; border-radius:10px; -webkit-backface-visibility:hidden; backface-visibility:hidden}
+.mem-dorso{background:var(--pine); color:var(--gold); border:2px solid var(--gold); font-size:clamp(1rem,calc(26vw / var(--cols,4)),1.8rem)}
+.mem-cara{transform:rotateY(180deg); background:var(--card); border:2px solid var(--line); font-size:clamp(1.2rem,calc(36vw / var(--cols,4)),2.4rem); line-height:1}
+.mem-carta.par .mem-cara{border-color:var(--pine); background:color-mix(in srgb,var(--pine) 14%,var(--card))}
+.mem-carta.rev .mem-cara{border-color:var(--red)}
+.mem-cara img{max-width:80%; max-height:80%; object-fit:contain}
+@media (prefers-reduced-motion:reduce){ .mem-in{transition:none} }
+
+
+/* Juego: Memoria de números */
+.nm{display:flex; flex-direction:column; align-items:center; gap:12px; width:100%; max-width:100%}
+.nm-puntos{display:flex; gap:6px}
+.nm-punto{width:12px; height:12px; border-radius:50%; border:2px solid var(--line)}
+.nm-punto.hecha{background:var(--pine); border-color:var(--pine)}
+.nm-punto.actual{border-color:var(--red)}
+.nm-info{margin:0; text-align:center}
+.nm-cifras{display:flex; flex-wrap:wrap; justify-content:center; gap:6px}
+.nm-cifra{width:clamp(30px,9.5vw,44px); height:clamp(40px,12vw,56px); display:grid; place-items:center; font:700 clamp(1.4rem,6vw,2rem) var(--font-title); color:#fff; background:var(--pine); border:2px solid var(--gold); border-radius:8px}
+.nm-barra{width:100%; height:8px; background:var(--line); border-radius:6px; overflow:hidden}
+.nm-prog{height:100%; width:100%; background:var(--red); animation:nm-vaciar linear forwards}
+@keyframes nm-vaciar{to{width:0}}
+.nm-form{display:flex; gap:8px; width:100%; justify-content:center}
+.nm-input{width:min(58vw,240px); padding:8px; font:700 1.6rem var(--font-title); letter-spacing:.2em; text-align:center; border:2px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink)}
+.nm-input:focus{outline:2px solid var(--gold); outline-offset:2px}
+
+
+/* Juego: Memoria de patrón (casillero) */
+.pt-tablero{display:grid; grid-template-columns:repeat(var(--cols,3),1fr); gap:6px; width:100%; max-width:calc(var(--cols,3) * 72px)}
+.pt-celda{aspect-ratio:1/1; padding:0; display:grid; place-items:center; font:700 clamp(.9rem,4vw,1.3rem) var(--font-body); color:#fff; background:var(--card); border:2px solid var(--line); border-radius:8px; touch-action:manipulation}
+.pt-celda.on{background:var(--red); border-color:var(--gold)}
+.pt-celda.sel{background:var(--gold); border-color:var(--ink)}
+.pt-celda.ok{background:#2e8b57; border-color:#2e8b57}
+.pt-celda.miss{background:var(--red); border-color:var(--gold)}
+.pt-celda.bad{background:#6b5d52; border-color:#6b5d52}
+
+
+/* ===== Ajustes finales para móvil ===== */
+body:has(dialog[open]){overflow:hidden}
+dialog{overscroll-behavior:contain}
+.dh{position:sticky; top:-22px; z-index:3; display:flex; align-items:center; gap:12px; background:var(--card);
+    margin:-22px -18px 8px; padding:16px 18px 8px}
+.dh .big{font-size:2.4rem; line-height:1}
+.dh h2{flex:1; min-width:0; margin:0; font-size:1.25rem; line-height:1.2}
+.dx{flex:none; width:40px; height:40px; padding:0; margin-left:auto; border-radius:50%; font-size:1.1rem; line-height:1}
+@media (max-width:420px){ .dh{top:-18px; margin:-18px -12px 8px; padding:14px 12px 6px} }
+
+.door.fail{background:color-mix(in srgb,var(--red) 8%,var(--card)); border-color:var(--muted); color:var(--muted)}
+.door.fail .num{color:var(--muted)}
+.aviso-almacen{display:block; margin-top:6px; font-size:.85rem; color:#ffd24a}
+
+.prize > div:first-child{min-width:0}
+.prize .acc{display:flex; flex:none; gap:6px}
+.hist-t{margin:16px 0 0; font-size:1rem}
+.hist{margin-top:6px}
+
+/* Ahorcado: las palabras largas se encogen para caber en el pop-up en vez de salirse */
+.ah-palabra{width:100%; max-width:100%}
+.ah-grupo{max-width:100%}
+.ah-letra{min-width:0; flex:0 1 auto}

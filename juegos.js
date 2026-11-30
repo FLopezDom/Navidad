@@ -215,32 +215,42 @@ var JUEGOS = {};
         return false;
       }
 
-      tab.addEventListener("click", function(e){
-        if (won) return;
-        var b = e.target.closest(".sopa-celda"); if (!b) return;
-        var rc = rcDe(b);
+      /* Toque simple: primera letra, luego última letra */
+      var ultimoPuntero = 0;
+      function toque(rc){
+        var b = celdas[rc[0] * size + rc[1]];
         if (!ultimoToque){ ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel"); return; }
         if (!intentar(ultimoToque, rc)){ ultimoToque = rc; limpiarSeleccion(); b.classList.add("sel"); }
         else { ultimoToque = null; }
+      }
+      /* El clic solo se usa con teclado (Enter/Espacio); con ratón o dedo ya lo gestiona pointerup */
+      tab.addEventListener("click", function(e){
+        if (won || Date.now() - ultimoPuntero < 500) return;
+        var b = e.target.closest(".sopa-celda"); if (!b) return;
+        toque(rcDe(b));
       });
 
       tab.addEventListener("pointerdown", function(e){
         if (won) return;
         var b = e.target.closest(".sopa-celda"); if (!b) return;
-        arrastrando = true; ultimoToque = null; inicio = rcDe(b);
+        arrastrando = true; inicio = rcDe(b);
         limpiarSeleccion(); b.classList.add("sel");
         if (tab.setPointerCapture){ try { tab.setPointerCapture(e.pointerId); } catch(err){} }
       });
       tab.addEventListener("pointermove", function(e){
         if (!arrastrando || !inicio || won) return;
         var b = celdaEn(e.clientX, e.clientY); if (!b) return;
-        marcarTrazo(inicio, rcDe(b));
+        var rcM = rcDe(b);
+        if (rcM[0] !== inicio[0] || rcM[1] !== inicio[1]) ultimoToque = null;   // es un arrastre, no un toque
+        marcarTrazo(inicio, rcM);
       });
       tab.addEventListener("pointerup", function(e){
         if (!arrastrando || !inicio || won){ arrastrando = false; return; }
-        arrastrando = false;
+        arrastrando = false; ultimoPuntero = Date.now();
         var b = celdaEn(e.clientX, e.clientY);
-        if (b && intentar(inicio, rcDe(b))) return;
+        var rcU = b ? rcDe(b) : null;
+        if (rcU && rcU[0] === inicio[0] && rcU[1] === inicio[1]){ inicio = null; toque(rcU); return; }   // toque simple
+        if (rcU && intentar(inicio, rcU)) return;
         limpiarSeleccion(); inicio = null;
       });
       tab.addEventListener("pointercancel", function(){
