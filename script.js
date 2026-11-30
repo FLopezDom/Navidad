@@ -1,6 +1,6 @@
 /* ===== Configuración ===== */
 var YEAR = 2026;
-var TEST = true; // true para probar todas las puertas; false al publicar
+var TEST = false; // modo prueba desactivado: las puertas se abren solo su día
 var PLAN = [
  ["Word Ladder","Fácil",1,{id:"escalera", from:"beso", to:"misa", tries:4, solution:["besa","mesa"]}],
  ["Memoria de parejas","Fácil",1,{id:"parejas", pairs:8, maxErrors:8}],
@@ -14,17 +14,17 @@ var PLAN = [
  ["Wordle","Medio",2,{id:"wordle", word:"RELIGION", tries:5, showHint:false}],
  ["Adivina la canción","Medio",2,{id:"cancion", audio:"Audio/Cancion2.mp3", answers:["LA HOGUERA DE LOS CONTINENTES"]}],
  ["Memoria de números","Medio",2,{id:"numeros", digits:[4,5,6], seconds:3, maxErrors:1}],
- ["Ahorcado","Medio",2,{id:"ahorcado", word:"creativo", maxErrors:5}],
+ ["Ahorcado","Medio",2,{id:"ahorcado", word:"creativo", maxErrors:3}],
  ["Memoria de parejas","Medio",2,{id:"parejas", pairs:12, maxErrors:14}],
  ["Sopa de letras","Medio",2,{id:"sopa", size:14, target:["IMAGINACION","SOLIDARIDAD","QUERER","CALCETIN","HOGUERA","DESEO"], hidden:"FAMILIA"}],
  ["Memoria de trazos","Medio",2,{id:"casillas", grid:[4,5,6], cells:[5,7,9], seconds:3, maxErrors:1}],
- ["Ahorcado","Difícil",3,{id:"ahorcado", word:"introvertido", maxErrors:5}],
+ ["Ahorcado","Difícil",3,{id:"ahorcado", word:"introvertido", maxErrors:3}],
  ["Word Ladder","Difícil",3,{id:"escalera", from:"pinos", to:"rosas", tries:7, solution:["pisos","pasos","rasos","rasas"]}],
  ["Memoria de parejas","Difícil",3,{id:"parejas", pairs:16, maxErrors:20}],
  ["Sopa de letras","Difícil",3,{id:"sopa", size:16, target:["TIEMPO","IMPORTANCIA","UNION","CONTACTO","VIDA","CELEBRACION","APOYO","RECUERDOS","COMIDA","DULCES"], hidden:"MOMENTOS"}],
- ["Memoria de trazos","Difícil",3,{id:"casillas", grid:[5,6,7], cells:[7,9,11], seconds:3, maxErrors:2}],
+ ["Memoria de trazos","Difícil",3,{id:"casillas", grid:[5,6,7], cells:[7,9,11], seconds:3, maxErrors:1}],
  ["Wordle","Difícil",3,{id:"wordle", word:"PERFECCION", tries:6, showHint:false}],
- ["Memoria de números","Difícil",3,{id:"numeros", digits:[5,6,7], seconds:3, maxErrors:2}],
+ ["Memoria de números","Difícil",3,{id:"numeros", digits:[5,6,7], seconds:3, maxErrors:1}],
  ["Adivina la canción","Difícil",3,{id:"cancion", audio:"Audio/Cancion3.mp3", answers:["SOLO SI ES CONTIGO"]}]
 ];
 while (PLAN.length < 24) PLAN.push([null, null, 1]);
@@ -91,7 +91,7 @@ function todayN(){
   var start = new Date(YEAR, 11, 1);
   return Math.round((t0 - start) / 864e5) + 1;
 }
-function isOpen(d){ return TEST || (d >= 1 && d <= 24 && d <= todayN()); }
+function isOpen(d){ return d >= 1 && d <= 24 && d <= todayN(); }
 function ticketsOf(d){ var p = PLAN[d-1]; return (p && typeof p[2] === "number") ? p[2] : 1; }
 function earned(){
   var n = 0;
@@ -109,7 +109,7 @@ function estadoDe(d){
   return "";
 }
 
-/* Un día terminado (acertado o fallado) ya no se puede modificar */
+/* Un día terminado (acertado o fallado) ya no se puede modificar ni reiniciar */
 function guardarProgreso(d, st){
   if (estadoDe(d)) return;
   S.progress[d] = st;
@@ -137,8 +137,7 @@ function render(){
     })(d);
 
     var st = $("status"), aviso = almacenOk ? "" : "<span class='aviso-almacen'>⚠️ Este navegador no deja guardar el progreso (¿modo privado?). Abre la página en Safari o Chrome normal.</span>";
-    if (TEST) st.innerHTML = "<b>Modo prueba</b>Todas las puertas están abiertas. Pon TEST = false al publicar." + aviso;
-    else if (tn < 1) st.innerHTML = "<b>Faltan " + (1 - tn) + ((1 - tn === 1) ? " día" : " días") + "</b>La puerta 1 se abre el 1 de diciembre." + aviso;
+    if (tn < 1) st.innerHTML = "<b>Faltan " + (1 - tn) + ((1 - tn === 1) ? " día" : " días") + "</b>La puerta 1 se abre el 1 de diciembre." + aviso;
     else if (tn <= 24) {
       var e = estadoDe(tn);
       st.innerHTML = "<b>Hoy: puerta " + tn + "</b>" + (e === "win" ? "Ya está resuelta. Vuelve mañana." : e === "fail" ? "Hoy no ha podido ser. ¡Mañana hay otra puerta!" : "Todavía no la has resuelto.") + aviso;
@@ -244,10 +243,6 @@ $("dClose").onclick = cerrarJuego;  $("dX").onclick = cerrarJuego;
 $("pClose").onclick = cerrarPremios; $("pX").onclick = cerrarPremios;
 $("pdlg").addEventListener("close", function(){ confirmando = -1; renderPrizes(); });
 $("corner").onclick = function(){ confirmando = -1; renderPrizes(); $("pdlg").showModal(); };
-$("reset").onclick = function(){
-  if (!confirm("¿Borrar todos los tickets, aciertos y canjes?")) return;
-  S = {done:{}, progress:{}, spent:0, redeemed:[]}; save(); render();
-};
 
 /* Refresco si cambia el día con la página abierta */
 var ultimoDia = todayN();
